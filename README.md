@@ -84,10 +84,16 @@ Quem prefere menos movimento ou está sem JavaScript vê a página inteira, para
 node ferramentas/conferir.mjs
 ```
 
-Abre o site em oito tamanhos de tela, do celular ao computador, e responde "Tudo certo." ou a lista do que está errado: arquivo faltando, texto cortado ou coberto, rolagem lateral, menu que para no lugar errado, conta das horas e mensagem do WhatsApp. Precisa do [Node](https://nodejs.org) e do Playwright:
+Abre o site em oito tamanhos de tela, do celular ao computador, e responde "Tudo certo." ou a lista do que está errado: arquivo faltando, texto cortado ou coberto, tela vazia, rolagem lateral, menu que para no lugar errado, conta das horas e mensagem do WhatsApp. Também testa computador lento, sem placa de vídeo e internet ruim.
+
+Precisa do [Node](https://nodejs.org) 22 ou mais novo e do Playwright, que se instala uma vez:
 
 ```bash
-npm install --no-save playwright && npx playwright install chromium
+npm install --no-save playwright
+```
+
+```bash
+npx playwright install chromium
 ```
 
 ---
