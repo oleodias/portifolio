@@ -1,0 +1,423 @@
+/*
+ * Confere o site inteiro, sem mudar nenhum arquivo.
+ *   node ferramentas/conferir.mjs                    tudo
+ *   node ferramentas/conferir.mjs --fotos=/pasta     também salva uma foto de cada parte
+ *   node ferramentas/conferir.mjs --so=390px         só as provas com esse texto no nome
+ *
+ * Aponta: arquivo que falta ou sobra, erro no console, pedido a outro site, rolagem lateral, texto
+ * cortado, coberto ou por cima de outro, área de toque pequena, menu ou link direto que para no lugar errado,
+ * conta das horas e mensagem do WhatsApp erradas, cena que não se ajusta ao aparelho. Também abre a
+ * página sem movimento, sem placa de vídeo, sem JavaScript, com um arquivo que não chega e com um que
+ * demora.
+ *
+ * Precisa do Playwright (já vem na sessão do Claude na nuvem). O site não depende deste arquivo.
+ */
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, normalize, relative, sep } from 'node:path';
+import { PASTA, abreSite, raiz } from './navegador.mjs';
+
+const fotos = process.argv.find((a) => a.startsWith('--fotos='))?.slice(8);
+if (fotos) mkdirSync(fotos, { recursive: true });
+const so = process.argv.find((a) => a.startsWith('--so='))?.slice(5) ?? '';
+
+const TELAS = [[360, 640], [390, 844], [820, 1180], [667, 340], [844, 390], [1024, 768], [1280, 720], [1440, 900]]; // celular, tablet, celular deitado, notebook e computador
+const PARTES = ['.capa', '.papelada', '.servicos', '.conta', '.projetos', '.sobre', '.contato'];
+
+const problemas = new Map();
+const anota = (texto, onde = '') => {
+  if (!problemas.has(texto)) problemas.set(texto, new Set());
+  if (onde) problemas.get(texto).add(onde);
+};
+
+/* ---------- 1. Arquivos: tudo o que a página cita existe, e nada fica sobrando ---------- */
+
+function arquivos() {
+  if (!existsSync(join(raiz, 'index.html'))) {
+    anota('index.html não existe');
+    return false;
+  }
+  const lista = [];
+  (function procura(pasta) {
+    for (const e of readdirSync(pasta, { withFileTypes: true })) {
+      if (e.name.startsWith('.') || ['ferramentas', 'docs', 'node_modules'].includes(e.name)) continue;
+      if (e.isDirectory()) procura(join(pasta, e.name));
+      else lista.push(relative(raiz, join(pasta, e.name)).split(sep).join('/'));
+    }
+  })(raiz);
+  const existe = new Set(lista); // compara letra por letra: no GitHub, Foto.webp e foto.webp são diferentes
+  const usado = new Set(['index.html']);
+  const cita = (de, endereco, base = dirname(de)) => {
+    if (/^(https?:|data:|mailto:|tel:|#)/.test(endereco) || !endereco) return;
+    const limpo = endereco.replace(/[?#].*$/, '');
+    const alvo = normalize(join(base, limpo)).split(sep).join('/');
+    if (limpo.startsWith('/')) anota(`caminho começando com "/": ${endereco}`, de);
+    else if (!existe.has(alvo)) anota(`arquivo que não existe: ${alvo}`, de);
+    else usado.add(alvo);
+  };
+  const le = (nome) => readFileSync(join(raiz, nome), 'utf8');
+  const casa = (nome, regra) => [...le(nome).matchAll(regra)].map((m) => m[1]);
+  for (const e of casa('index.html', /\s(?:src|href|data-previa)="([^"]*)"/g)) cita('index.html', e);
+  for (const n of lista.filter((l) => l.endsWith('.css'))) for (const e of casa(n, /url\(\s*['"]?([^'")]+)/g)) cita(n, e);
+  for (const n of lista.filter((l) => l.endsWith('.js'))) {
+    for (const e of casa(n, /(?:from|import)\s+['"]([^'"]+)['"]/g)) cita(n, e);
+    for (const e of casa(n, /['"]((?:img|fontes)\/[^'"]+)['"]/g)) cita(n, e, '.'); // estes são lidos a partir da página
+  }
+  // a imagem que aparece quando alguém manda o link: o endereço tem de ser completo, mas o arquivo é daqui
+  const partilha = casa('index.html', /property="og:image" content="([^"]*)"/g)[0];
+  if (!partilha) anota('falta a imagem do link (og:image)', 'index.html');
+  else if (!partilha.startsWith('https://')) anota('og:image precisa do endereço completo, com https://', 'index.html');
+  else cita('index.html', partilha.split(PASTA)[1] ?? partilha.split('/').slice(3).join('/'));
+  for (const n of lista) if (/^(img|fontes|js|css)\//.test(n) && !n.endsWith('.txt') && !usado.has(n)) anota(`arquivo que ninguém usa: ${n}`);
+  const numero = le('js/zap.js').match(/NUMERO = '([^']*)'/)?.[1];
+  if (numero === undefined) anota('não achei o NUMERO do WhatsApp', 'js/zap.js');
+  else if (numero && !/^55\d{10,11}$/.test(numero.replace(/\D/g, ''))) anota('número do WhatsApp fora do padrão: 55 + DDD + telefone', 'js/zap.js');
+  return { numero };
+}
+
+/* ---------- 2. O ritmo: aparelhos de mentira, para ver o que a cena faz em cada um ---------- */
+
+async function ritmo() {
+  const { Ritmo } = await import('../js/ritmo.js');
+  const tela = (peso) => Math.ceil(peso * 60 - 0.01) / 60; // a tela só mostra quadros inteiros, de 1/60 em 1/60
+  /** Roda por tantos segundos num aparelho em que cada quadro leva dura(nitidez) segundos. */
+  const roda = (segundos, dura) => {
+    const r = { nitidez: 2, menor: 2, desligou: 0 };
+    const m = new Ritmo(2, (n) => { r.nitidez = n; r.menor = Math.min(r.menor, n); }, () => (r.desligou ||= r.tempo));
+    for (r.tempo = 0; r.tempo < segundos && !r.desligou; r.tempo += r.dt) m.conta((r.dt = dura(r.nitidez, r.tempo)));
+    return r;
+  };
+  let r = roda(20, (n, t) => (t > 9 && t < 9.02 ? 0.25 : 1 / 60));
+  if (r.menor < 2 || r.desligou) anota('aparelho liso, com uma pausa no meio: a cena devia ficar como está', 'ritmo');
+  r = roda(20, () => 1 / 30);
+  if (r.nitidez !== 2 || r.desligou) anota(`economia de bateria (30 quadros por segundo): a nitidez devia voltar a 2 e ficou em ${r.nitidez.toFixed(2)}`, 'ritmo');
+  for (const peso of [0.02, 0.03, 0.045, 0.06]) {
+    r = roda(20, (n) => tela(peso * (n / 2) ** 2));
+    if (r.dt > 0.0215 || r.desligou) anota(`placa de vídeo fraca (${peso * 1000} ms por quadro): não ficou liso`, 'ritmo');
+  }
+  r = roda(60, (n, t) => tela([0.03, 0.01, 0.055, 0.012, 0.09, 0.02][Math.floor(t / 10)] * (n / 2) ** 2));
+  if (r.dt > 0.0215 || r.desligou || r.nitidez > 1.3) anota(`cenas leves e pesadas: a nitidez devia parar perto de 1 e ficou em ${r.nitidez.toFixed(2)}`, 'ritmo');
+  r = roda(40, (n) => 0.12 + 0.12 * (n / 2) ** 2);
+  if (!r.desligou || r.desligou > 14) anota('sem placa de vídeo: em até 14 s os desenhos parados deviam assumir', 'ritmo');
+}
+
+/* ---------- 3. O site aberto no navegador ---------- */
+
+let navegador;
+let endereco;
+
+/** Abre a página e fica de olho em erro, arquivo que falha e pedido para outro site. */
+async function abre(nome, [w, h], opcoes = {}, prepara, { parte = '', ate = 'load' } = {}) {
+  const celular = w <= 500;
+  const contexto = await navegador.newContext({ viewport: { width: w, height: h }, isMobile: celular, hasTouch: celular, ...opcoes });
+  const p = await contexto.newPage();
+  const espera = { falha: false }; // quando a falha é de propósito, não é problema
+  p.on('pageerror', (e) => anota(`erro no JavaScript: ${e.message}`, nome));
+  p.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return;
+    if (/GPU stall|ReadPixels|software WebGL/i.test(m.text()) || espera.falha) return; // aviso da placa de vídeo simulada
+    anota(`console: ${m.text().slice(0, 160)}`, nome);
+  });
+  p.on('response', (r) => r.status() >= 400 && !r.url().endsWith('/favicon.ico') && anota(`arquivo não carregou (${r.status()}): ${new URL(r.url()).pathname}`, nome));
+  p.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(endereco) && anota(`pede arquivo a outro site: ${new URL(r.url()).host}`, nome));
+  await prepara?.(p, espera);
+  await p.goto(endereco + PASTA + parte, { waitUntil: ate });
+  return p;
+}
+
+/** Espera o motor de luz e assume o relógio: o tempo passa a andar só quando a prova manda. */
+async function comeca(p) {
+  await p.waitForFunction(() => window.__teste, null, { timeout: 25000 });
+  await p.evaluate(() => {
+    __teste.estado.parado = true;
+    __teste.capa.inicio = -20;
+  });
+  await p.waitForTimeout(250);
+}
+const vai = (p, seletor, telas = 0) =>
+  p.evaluate(([s, t]) => {
+    const e = document.querySelector(s);
+    scrollTo({ top: e.getBoundingClientRect().top + scrollY + t * innerHeight, behavior: 'instant' });
+  }, [seletor, telas]);
+const anda = async (p, segundos) => {
+  await p.waitForTimeout(90);
+  await p.evaluate(async (n) => {
+    for (let i = 0; i < n; i++) {
+      __teste.estado.semDesenho = i < n - 1;
+      __teste.passo(0.05);
+      if (i % 4 === 3) await new Promise((r) => setTimeout(r, 12));
+    }
+    __teste.estado.semDesenho = false;
+  }, Math.round(segundos / 0.05));
+};
+const foto = async (p, nome) => fotos && p.screenshot({ path: join(fotos, `${nome}.png`) });
+
+/** O que passa da borda da tela sem ninguém cortar, e a rolagem lateral. */
+const sobras = (p) =>
+  p.evaluate(() => {
+    const largura = document.documentElement.clientWidth;
+    const saida = [];
+    if (document.documentElement.scrollWidth > largura + 1) saida.push(`rolagem lateral de ${document.documentElement.scrollWidth - largura}px`);
+    for (const e of document.querySelectorAll('header *, main *')) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || (r.right <= largura + 1 && r.left >= -1)) continue;
+      let pai = e.parentElement;
+      while (pai && pai !== document.body && getComputedStyle(pai).overflowX === 'visible') pai = pai.parentElement;
+      if (pai && pai !== document.body) continue; // cortado de propósito
+      saida.push(`passa da tela: ${e.tagName.toLowerCase()}.${(e.className.baseVal ?? e.className).split(' ')[0]}`);
+    }
+    return [...new Set(saida)].slice(0, 6);
+  });
+
+/** O que atrapalha a leitura: texto por cima de texto, atrás de uma imagem ou cortado. */
+const leitura = (p, naTela = false) =>
+  p.evaluate((naTela) => {
+    const solta = document.head.appendChild(document.createElement('style'));
+    solta.textContent = '* { pointer-events: auto !important; }'; // para o ponto enxergar também o que o mouse atravessa
+    const some = (e) => { for (; e; e = e.parentElement) { const s = getComputedStyle(e); if (+s.opacity < 0.25 || s.visibility === 'hidden') return true; } return false; };
+    const tapa = (e) => {
+      if (some(e)) return false;
+      const s = getComputedStyle(e);
+      return e.tagName === 'IMG' || s.backgroundImage.includes('url(') || +(s.backgroundColor.match(/[\d.]+/g)?.[3] ?? 1) > 0.5;
+    };
+    const topo = document.querySelector('.topo').getBoundingClientRect().bottom;
+    const curto = (e) => `"${e.textContent.trim().slice(0, 30)}"`;
+    const saida = new Set();
+    const caixas = [];
+    for (const e of document.querySelectorAll('main :is(h1, h2, h3, p, li, label, figcaption, .botao, .elo)')) {
+      if (e.closest('[aria-hidden="true"], .previa, .esteira') || getComputedStyle(e).clipPath === 'inset(50%)' || some(e)) continue;
+      const regua = document.createRange();
+      regua.selectNodeContents(e);
+      const r = (e.querySelector('.palavra') ? e : regua).getBoundingClientRect(); // letras entrando já saem recortadas pela palavra
+      if (r.width < 4 || r.height < 4 || (naTela && (r.bottom < topo || r.top > innerHeight))) continue;
+      caixas.push({ e, x0: r.left, x1: r.right, y0: r.top + 4, y1: r.bottom - 4 });
+      // cortado: passa da borda de uma caixa que não rola
+      for (let c = e.parentElement; c && c !== document.body; c = c.parentElement) {
+        if (getComputedStyle(c).overflowY === 'visible') continue;
+        const q = c.getBoundingClientRect();
+        if (r.bottom - q.bottom > 8 || q.top - r.top > 8 || r.right - q.right > 3 || q.left - r.left > 3) saida.add(`texto cortado: ${curto(e)}`);
+      }
+      // coberto: há uma imagem ou um bloco de cor na frente da linha
+      for (const l of regua.getClientRects()) {
+        if (l.width < 4 || l.height < 4) continue;
+        for (const parte of [0.04, 0.35, 0.65, 0.96]) {
+          const [x, y] = [l.left + l.width * parte, l.top + l.height / 2];
+          if (x < 0 || y < topo || x >= innerWidth || y >= innerHeight) continue;
+          const pilha = document.elementsFromPoint(x, y);
+          const cima = pilha.slice(0, Math.max(0, pilha.findIndex((q) => q === e || e.contains(q)))).find((q) => !q.contains(e) && tapa(q));
+          if (cima) saida.add(`texto coberto: ${curto(e)} atrás de ${cima.getAttribute('src') || cima.className || cima.tagName}`);
+        }
+      }
+    }
+    caixas.forEach((a, i) => {
+      for (const b of caixas.slice(i + 1)) {
+        if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+        if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 6 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 6) saida.add(`texto por cima de texto: ${curto(a.e)} e ${curto(b.e)}`);
+      }
+    });
+    // nos cartões das demonstrações nada pode vazar para fora do cartão
+    for (const c of document.querySelectorAll('.peca, .fila:not(.velha) > *, .conta-dentro')) {
+      const q = c.getBoundingClientRect();
+      if (some(c) || (naTela && (q.bottom < topo || q.top > innerHeight))) continue;
+      for (const e of c.querySelectorAll('*')) {
+        const r = e.getBoundingClientRect();
+        if (r.width && !e.closest('svg') && (r.right > q.right + 2 || r.left < q.left - 2)) saida.add(`vaza do cartão: ${curto(e)} em .${c.className.split(' ').pop()}`);
+      }
+    }
+    solta.remove();
+    return [...saida].slice(0, 6);
+  }, naTela);
+
+/** Passa pelo site todo, no tamanho pedido. */
+async function passeio(tela) {
+  const nome = `${tela[0]}px`;
+  const p = await abre(nome, tela);
+  await comeca(p);
+  for (const parte of PARTES) {
+    const alto = await p.$eval(parte, (e) => e.offsetHeight / innerHeight);
+    for (const onde of alto > 1.8 ? [0, 0.45, 0.8] : [0]) {
+      await vai(p, parte, (alto - 1) * onde);
+      await anda(p, 1.6);
+      const mergulha = parte === '.capa' && onde; // aqui a câmera entra na cabeça e o texto sai da tela de propósito
+      for (const s of [...(await sobras(p)), ...(mergulha ? [] : await leitura(p, true))]) anota(s, `${nome}, ${parte}`);
+      if (parte === '.contato') {
+        // a silhueta é desenhada na tela de luz: só dá para saber onde ela está perguntando à cena
+        const folga = await p.evaluate(() => {
+          const { x, y, escala } = __teste.contato.lugar;
+          const cabeca = { esq: x + 222 * escala, dir: x + 706 * escala, topo: y + 94 * escala };
+          const perto = [...document.querySelectorAll('.contato-texto > *, .contato-texto .botao, .contato-texto .elo')].map((e) => e.getBoundingClientRect()).filter((r) => r.right > cabeca.esq && r.left < cabeca.dir);
+          return Math.round(cabeca.topo - Math.max(...perto.map((r) => r.bottom)));
+        });
+        if (folga < 12) anota(`a silhueta do contato encosta no texto (folga de ${folga}px)`, nome);
+      }
+      await foto(p, `${tela[0]}-${parte.slice(1)}-${Math.round(onde * 100)}`);
+    }
+  }
+  // a Divine fica presa na tela enquanto os slides saem: o texto não pode sumir atrás deles em momento nenhum
+  const altoDivine = await p.$eval('.divine', (e) => e.offsetHeight / innerHeight);
+  for (let i = 0; i <= 10; i++) {
+    await vai(p, '.divine', ((altoDivine - 1) * i) / 10);
+    await anda(p, 0.8);
+    for (const s of await leitura(p, true)) anota(s, `${nome}, .divine`);
+  }
+  // de volta a cada imagem: as que carregam ao chegar perto já chegaram
+  await p.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight / 2) {
+      scrollTo({ top: y, behavior: 'instant' });
+      await new Promise((r) => setTimeout(r, 30));
+    }
+  });
+  await p.waitForTimeout(500);
+  for (const i of await p.$$eval('main img', (l) => l.filter((e) => e.offsetWidth && e.hasAttribute('src') && !e.naturalWidth).map((e) => e.getAttribute('src')))) anota(`imagem quebrada: ${i}`, nome);
+  for (const i of await p.$$eval('main img', (l) => l.filter((e) => !e.hasAttribute('alt')).map((e) => e.getAttribute('src')))) anota(`imagem sem texto alternativo: ${i}`, nome);
+  if (tela[0] <= 500) {
+    const pequenos = await p.$$eval('a, button, input, textarea', (l) =>
+      l.filter((e) => e.offsetWidth && !e.matches('.pula, .ficha a')).map((e) => ({ t: (e.textContent || e.id).trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height) })).filter((e) => e.h < 44),
+    );
+    for (const e of pequenos) anota(`área de toque com ${e.h}px de altura (mínimo 44): "${e.t}"`, nome);
+  }
+  await p.context().close();
+}
+
+/** Cada item do menu para na borda da parte certa e fica marcado. */
+async function menu() {
+  const p = await abre('menu', [1280, 720]);
+  await comeca(p);
+  for (const alvo of ['servicos', 'projetos', 'sobre', 'contato']) {
+    await p.click(`.topo nav a[href="#${alvo}"]`);
+    await p.waitForFunction((a) => Math.abs(document.getElementById(a).getBoundingClientRect().top) <= 2, alvo, { timeout: 9000 }).catch(() => {});
+    await anda(p, 0.3);
+    const { topo, marcado } = await p.evaluate((a) => ({ topo: Math.round(document.getElementById(a).getBoundingClientRect().top), marcado: [...document.querySelectorAll('.topo a[aria-current]')].map((e) => e.hash.slice(1)).join() }), alvo);
+    if (Math.abs(topo) > 2) anota(`o menu para a ${topo}px do começo de #${alvo}`, 'menu');
+    if (marcado !== alvo) anota(`o menu marca "${marcado}" quando a pessoa está em #${alvo}`, 'menu');
+  }
+  const mortos = await p.$$eval('a[href^="#"]', (l) => l.filter((a) => a.hash.length > 1 && !document.getElementById(a.hash.slice(1))).map((a) => a.hash));
+  for (const m of mortos) anota(`link para uma parte que não existe: ${m}`, 'menu');
+  await p.context().close();
+}
+
+/** Link direto (…/#contato): já abre no lugar, sem deslizar pelo site, mesmo com a página crescendo ao montar. */
+async function linkDireto(tela) {
+  for (const alvo of ['contato', 'projetos']) {
+    const nome = `link direto #${alvo}, ${tela[0]}px`;
+    // alguns navegadores não seguram a rolagem quando algo cresce acima: a prova desliga essa ajuda
+    const p = await abre(nome, tela, {}, (q) => q.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('overflow-anchor', 'none'))), { parte: `#${alvo}` });
+    await p.waitForFunction(() => window.__teste, null, { timeout: 25000 });
+    await p.waitForTimeout(400);
+    const topo = await p.evaluate((a) => Math.round(document.getElementById(a).getBoundingClientRect().top), alvo);
+    if (Math.abs(topo) > 3) anota(`para a ${topo}px do lugar`, nome);
+    await p.context().close();
+  }
+}
+
+/** Internet lenta: aos 4,5 s a página parada aparece; quando o resto chega, só anima quem ainda não começou a ler. */
+async function demora(leu) {
+  const nome = leu ? 'arquivo que demora, já rolou' : 'arquivo que demora';
+  const p = await abre(nome, [1440, 900], {}, (q) => q.route('**/js/principal.js', (r) => setTimeout(() => r.continue(), 6500)), { ate: 'commit' });
+  await p.waitForTimeout(5200);
+  const classe = () => p.evaluate(() => document.documentElement.className);
+  if ((await classe()) !== 'calmo') anota(`depois de 5 s sem os scripts a página devia estar parada e completa; está "${await classe()}"`, nome);
+  if (leu) await p.evaluate(() => scrollTo({ top: 900, behavior: 'instant' }));
+  await p.waitForFunction(() => document.querySelector('.quadro .fila'), null, { timeout: 25000 });
+  await p.waitForTimeout(400);
+  const depois = await classe();
+  if (!depois.includes(leu ? 'calmo' : 'vivo')) anota(`quando os scripts chegam fica "${depois}"`, nome);
+  await p.context().close();
+}
+
+/** A conta das horas nos extremos e o caminho dela até o WhatsApp. */
+async function conta(tela, numero) {
+  const nome = `conta, ${tela[0]}px`;
+  const p = await abre(nome, tela);
+  await comeca(p);
+  await vai(p, '.conta');
+  await anda(p, 2);
+  const mexe = (id, valor) => p.$eval(`#${id}`, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, valor);
+  for (const [pessoas, minutos, horas, frase] of [
+    [15, 240, 1320, 'É como pagar mais de 7 pessoas o mês inteiro só para copiar e colar.'],
+    [1, 5, 2, 'Em um ano, são 3 dias de trabalho só para copiar e colar.'],
+    [1, 240, 88, 'É como pagar 11 dias de trabalho por mês só para copiar e colar.'],
+    [2, 240, 176, 'É como pagar uma pessoa o mês inteiro só para copiar e colar.'],
+  ]) {
+    await mexe('pessoas', pessoas);
+    await mexe('minutos', minutos);
+    await anda(p, 4);
+    const v = await p.evaluate(() => ({ n: document.querySelector('#horas').textContent, f: document.querySelector('#dias').textContent, d: document.querySelector('.resultado strong').getBoundingClientRect().right }));
+    if (+v.n !== horas) anota(`${pessoas} pessoas × ${minutos} min deu ${v.n} horas; o certo é ${horas}`, nome);
+    if (v.f !== frase) anota(`${horas} horas: "${v.f}"; o certo é "${frase}"`, nome);
+    if (v.d > tela[0]) anota(`o resultado de ${horas} horas passa da tela`, nome);
+  }
+  // o botão leva a conta para a conversa
+  await p.click('[data-zap="conta"]');
+  const link = () => p.$eval('.contato [data-zap="tarefa"]', (a) => ({ href: a.href, alvo: a.target }));
+  const digitos = (numero || '').replace(/\D/g, '');
+  const mensagem = (t) => new URL(t).searchParams.get('text');
+  let l = await link();
+  if (!mensagem(l.href)?.includes('176 horas por mês')) anota('a conta das horas não chega à mensagem do WhatsApp', nome);
+  await vai(p, '.contato');
+  await anda(p, 0.6);
+  await p.fill('#tarefa', 'copio pedidos & notas para a planilha.');
+  l = await link();
+  const certa = 'Oi, Leonardo! Vi o seu site. Hoje eu faço isto à mão: copio pedidos & notas para a planilha. Dá para automatizar?';
+  if (mensagem(l.href) !== certa) anota(`mensagem do WhatsApp: "${mensagem(l.href)}"`, nome);
+  if (!l.href.startsWith(`https://wa.me/${digitos}?text=`)) anota(`link do WhatsApp sem o número certo: ${l.href.split('?')[0]}`, nome);
+  if (l.alvo !== '_blank') anota('o WhatsApp não abre em outra aba', nome);
+  await p.waitForSelector('.escrita.riscada', { timeout: 8000 }).catch(() => anota('a tarefa escrita não é riscada', nome));
+  await p.context().close();
+}
+
+/** A página inteira precisa ser lida mesmo quando a parte animada não pode rodar. */
+async function parada(nome, tela, opcoes, prepara, espera = 700) {
+  const p = await abre(nome, tela, opcoes, prepara);
+  await p.waitForTimeout(espera);
+  for (const s of [...(await sobras(p)), ...(await leitura(p))]) anota(s, nome);
+  const some = await p.$$eval('main h1, main h2, main h3', (l) =>
+    l.filter((e) => { const s = getComputedStyle(e); return s.visibility === 'hidden' || !e.getBoundingClientRect().height || [e, ...function* (q) { while ((q = q.parentElement)) yield q; }(e)].some((q) => +getComputedStyle(q).opacity < 0.05); }).map((e) => e.textContent.trim().slice(0, 40)),
+  );
+  for (const t of some) anota(`título escondido: "${t}"`, nome);
+  if (fotos) await p.screenshot({ path: join(fotos, `${nome.replace(/\W+/g, '-')}.png`), fullPage: true });
+  await p.context().close();
+}
+
+const semPlaca = (p) =>
+  p.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) {
+      return /webgl/.test(tipo) ? null : original.call(this, tipo, ...resto);
+    };
+  });
+const arquivoPerdido = (p, espera) => {
+  espera.falha = true;
+  return p.route('**/js/vale.js', (r) => r.abort());
+};
+
+const lido = arquivos();
+if (lido) {
+  await ritmo().catch((e) => anota(`a prova do ritmo parou: ${e.message.split('\n')[0]}`));
+  const site = await abreSite();
+  ({ navegador, endereco } = site);
+  const provas = [
+    ...TELAS.map((t) => [`passeio ${t[0]}px`, () => passeio(t)]),
+    ['menu', menu],
+    ...[[390, 844], [1440, 900]].map((t) => [`link direto ${t[0]}px`, () => linkDireto(t)]),
+    ...[[390, 844], [1440, 900]].map((t) => [`conta ${t[0]}px`, () => conta(t, lido.numero)]),
+    ...[[390, 844], [1440, 900]].flatMap((t) => [
+      [`sem movimento ${t[0]}px`, () => parada(`sem movimento, ${t[0]}px`, t, { reducedMotion: 'reduce' })],
+      [`sem placa de vídeo ${t[0]}px`, () => parada(`sem placa de vídeo, ${t[0]}px`, t, {}, semPlaca)],
+      [`sem JavaScript ${t[0]}px`, () => parada(`sem JavaScript, ${t[0]}px`, t, { javaScriptEnabled: false })],
+      [`arquivo que não chega ${t[0]}px`, () => parada(`arquivo que não chega, ${t[0]}px`, t, {}, arquivoPerdido)],
+    ]),
+  ].filter(([nome]) => nome.includes(so));
+  const faz = ([nome, prova]) => prova().catch((e) => anota(`a prova parou: ${e.message.split('\n')[0]}`, nome));
+  await Promise.all([
+    ...(so ? [] : [false, true]).map((leu) => faz(['arquivo que demora', () => demora(leu)])), // estas quase só esperam: correm por fora
+    ...[1, 2, 3, 4].map(async () => { while (provas.length) await faz(provas.shift()); }),
+  ]);
+  await site.fecha();
+}
+
+if (!problemas.size) console.log('Tudo certo.');
+else {
+  console.log(`${problemas.size} problema(s):`);
+  for (const [texto, onde] of problemas) console.log(`- ${texto}${onde.size ? `  [${[...onde].join(' | ')}]` : ''}`);
+  process.exitCode = 1;
+}
