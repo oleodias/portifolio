@@ -154,8 +154,8 @@ async function comeca() {
   const quadro = (agora) => {
     const dt = prende((agora - antes) / 1000, 0.001, 0.25);
     antes = agora;
-    estado.dt = Math.min(dt, 0.05);
-    estado.tempo += estado.dt;
+    estado.tempo += dt; // o relógio da cena é o de verdade: aparelho lento vê menos quadros, mas não espera mais pelo título
+    estado.dt = Math.min(dt, 0.05); // o que é empurrado aos poucos (molas, mouse) anda em passos curtos, para não dar salto
     estado.rolagem = scrollY;
     if (estado.semPalco) estado.semDesenho = true;
     if (estado.mouse.ativo && estado.tempo - estado.mouse.quando > (estado.mouse.fino ? 9 : 2.6)) estado.mouse.ativo = false;

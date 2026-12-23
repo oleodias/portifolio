@@ -8,7 +8,7 @@
  * cortado, coberto ou por cima de outro, área de toque pequena, menu ou link direto que para no lugar errado,
  * conta das horas e mensagem do WhatsApp erradas, cena que não se ajusta ao aparelho, tela sem nada para ler.
  * Também abre a página sem movimento, sem JavaScript, sem placa de vídeo, com a placa que cai no meio da
- * leitura, com um arquivo que não chega e com um que demora.
+ * leitura, em aparelho lento, com um arquivo que não chega e com um que demora.
  *
  * Precisa do Playwright (já vem na sessão do Claude na nuvem). O site não depende deste arquivo.
  */
@@ -80,9 +80,9 @@ async function ritmo() {
   const { Ritmo } = await import('../js/ritmo.js');
   const tela = (peso) => Math.ceil(peso * 60 - 0.01) / 60; // a tela só mostra quadros inteiros, de 1/60 em 1/60
   /** Roda por tantos segundos num aparelho em que cada quadro leva dura(nitidez) segundos. */
-  const roda = (segundos, dura) => {
-    const r = { nitidez: 2, menor: 2, desligou: 0 };
-    const m = new Ritmo(2, (n) => { r.nitidez = n; r.menor = Math.min(r.menor, n); }, () => (r.desligou ||= r.tempo));
+  const roda = (segundos, dura, nitidez = 2) => {
+    const r = { nitidez, menor: nitidez, desligou: 0 };
+    const m = new Ritmo(nitidez, (n) => { r.nitidez = n; r.menor = Math.min(r.menor, n); }, () => (r.desligou ||= r.tempo));
     for (r.tempo = 0; r.tempo < segundos && !r.desligou; r.tempo += r.dt) m.conta((r.dt = dura(r.nitidez, r.tempo)));
     return r;
   };
@@ -90,14 +90,23 @@ async function ritmo() {
   if (r.menor < 2 || r.desligou) anota('aparelho liso, com uma pausa no meio: a cena devia ficar como está', 'ritmo');
   r = roda(20, () => 1 / 30);
   if (r.nitidez !== 2 || r.desligou) anota(`economia de bateria (30 quadros por segundo): a nitidez devia voltar a 2 e ficou em ${r.nitidez.toFixed(2)}`, 'ritmo');
+  r = roda(20, () => 0.045, 1);
+  if (r.nitidez !== 1 || r.desligou) anota(`quadro que não fica mais rápido com menos nitidez: ela devia voltar a 1 e ficou em ${r.nitidez.toFixed(2)}`, 'ritmo');
+  r = roda(30, (n, t) => Math.max(1 / 30, t < 12 ? 0 : tela(0.1 * (n / 2) ** 2)));
+  if (r.desligou || r.dt > 0.034) anota('economia de bateria e depois uma cena pesada: devia baixar a nitidez até voltar aos 30 quadros', 'ritmo');
   for (const peso of [0.02, 0.03, 0.045, 0.06]) {
     r = roda(20, (n) => tela(peso * (n / 2) ** 2));
     if (r.dt > 0.0215 || r.desligou) anota(`placa de vídeo fraca (${peso * 1000} ms por quadro): não ficou liso`, 'ritmo');
   }
   r = roda(60, (n, t) => tela([0.03, 0.01, 0.055, 0.012, 0.09, 0.02][Math.floor(t / 10)] * (n / 2) ** 2));
   if (r.dt > 0.0215 || r.desligou || r.nitidez > 1.3) anota(`cenas leves e pesadas: a nitidez devia parar perto de 1 e ficou em ${r.nitidez.toFixed(2)}`, 'ritmo');
-  r = roda(40, (n) => 0.12 + 0.12 * (n / 2) ** 2);
-  if (!r.desligou || r.desligou > 14) anota('sem placa de vídeo: em até 14 s os desenhos parados deviam assumir', 'ritmo');
+  r = roda(20, (n) => tela(0.24 * (n / 2) ** 2));
+  if (r.desligou || r.dt > 0.034) anota('tela de muita definição com placa fraca: com menos nitidez a cena ficaria boa, e ela não chegou lá', 'ritmo');
+  // sem placa de vídeo, baixar a nitidez não resolve: quanto antes os desenhos parados assumirem, melhor
+  for (const [nitidez, ate, dura] of [[1, 3, () => 0.15], [1, 5, () => 0.09], [2, 5, (n) => 0.12 + 0.12 * (n / 2) ** 2]]) {
+    r = roda(40, dura, nitidez);
+    if (!r.desligou || r.desligou > ate) anota(`sem placa de vídeo (${Math.round(dura(nitidez) * 1000)} ms por quadro): os desenhos parados deviam assumir em até ${ate} s; ${r.desligou ? `levou ${r.desligou.toFixed(1)} s` : 'não assumiram'}`, 'ritmo');
+  }
 }
 
 /* ---------- 3. O site aberto no navegador ---------- */
@@ -366,6 +375,21 @@ async function demora(leu) {
   await p.context().close();
 }
 
+/** Aparelho lento: a entrada da capa tem menos quadros, mas acaba na mesma hora. O título e o botão não podem esperar. */
+async function lento(tela) {
+  const nome = `aparelho lento, ${tela[0]}px`;
+  const p = await abre(nome, tela);
+  await p.waitForFunction(() => window.__teste, null, { timeout: 25000 });
+  const falta = await p.evaluate(() => {
+    const { capa, passo } = __teste;
+    capa.inicio = null; // a entrada começa de novo
+    passo(0.25, 15); // 3,75 s, com 4 quadros por segundo
+    return [...capa.letras.map((l) => l.el), ...capa.lado].filter((e) => getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity < 0.95).length;
+  });
+  if (falta) anota(`quase 4 s depois de abrir, ${falta} partes da capa (letras do título, botão) ainda não apareceram`, nome);
+  await p.context().close();
+}
+
 /** A conta das horas nos extremos e o caminho dela até o WhatsApp. */
 async function conta(tela, numero) {
   const nome = `conta, ${tela[0]}px`;
@@ -442,6 +466,7 @@ if (lido) {
     ...TELAS.map((t) => [`passeio ${t[0]}px`, () => passeio(t)]),
     ['menu', menu],
     ...[[390, 844], [1440, 900]].map((t) => [`link direto ${t[0]}px`, () => linkDireto(t)]),
+    ...[[390, 844], [1440, 900]].map((t) => [`aparelho lento ${t[0]}px`, () => lento(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`conta ${t[0]}px`, () => conta(t, lido.numero)]),
     ...[[390, 844], [1440, 900]].flatMap((t) => [
       [`sem movimento ${t[0]}px`, () => parada(`sem movimento, ${t[0]}px`, t, { reducedMotion: 'reduce' })],
