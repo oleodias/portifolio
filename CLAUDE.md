@@ -26,7 +26,7 @@ A classe do `<html>` diz em que estado a página está:
 | `calmo` | Página parada e completa. É como ela nasce, e onde fica sem JavaScript, com menos movimento ou se um arquivo falhar. |
 | `espera` | Esperando as cenas de luz, por no máximo 4,5 s. Depois volta para `calmo`. |
 | `vivo` + `anima` | Tudo funcionando. |
-| `sem-palco` | O aparelho não acompanhou: os desenhos parados assumem e o resto continua animado. |
+| `sem-palco` | O aparelho não acompanhou ou a placa de vídeo caiu: os desenhos parados assumem, a papelada encolhe e o resto continua animado. |
 | `desliza` | Os links do menu podem deslizar. Entra depois de carregar, para o link direto (`…/#contato`) já abrir no lugar. |
 
 - **Uma ou duas colunas:** a regra está em `umaColuna()`, em `js/util.js`, e nos `@media` do `css/estilo.css`. Mudou em um, mude no outro.

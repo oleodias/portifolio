@@ -395,7 +395,9 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 @media (min-width: 560px) and (max-height: 400px) { .nota { display: none; } }
 
 /* A luz desligou no meio: a capa parada fica atrás e a papelada passa por cima */
-.sem-palco .papelada-fixa { background: var(--preto); }
+.sem-palco .papelada { height: auto; }
+.sem-palco .papelada-fixa { position: relative; height: auto; min-height: 100vh; padding: 12vh 0; background: var(--preto); }
+.sem-palco .passo { position: relative; inset: auto; padding: 5vh var(--margem); opacity: 1; }
 .sem-palco .dica-mouse, .sem-palco .dica-toque, .sem-palco .convite { display: none; }
 .calmo .sobre::before, .sem-palco .sobre::before { content: ''; position: absolute; inset: 0 0 calc(clamp(40px, 5vw, 84px) + 28px); background: #0a0201 url(../img/vale.webp) 0 100% / cover no-repeat; }
 @media (max-width: 559px), (max-width: 900px) and (min-height: 501px) {

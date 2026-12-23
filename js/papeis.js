@@ -209,7 +209,21 @@ export class Papeis {
     return rolagem > this.topo - this.h * 0.02 && rolagem < this.fim;
   }
 
+  /** O texto que a pessoa está lendo: o título da vez ou, se ela já passou, a parte seguinte. Na capa, nenhum. */
+  lendo(rolagem) {
+    if (rolagem < this.topo) return null;
+    if (rolagem > this.fim - this.h) return this.secao.nextElementSibling;
+    const p = (rolagem - this.topo) / this.altura;
+    return this.passos[p < 0.44 ? 0 : p < 0.86 ? 1 : 2].firstElementChild;
+  }
+
+  /** As cenas de luz desligaram: os três textos ficam à vista, um embaixo do outro (.sem-palco no css). */
+  solta() {
+    for (const el of this.passos) el.removeAttribute('style');
+  }
+
   quadro(e, saida) {
+    if (e.semPalco) return;
     const { gl, w } = this;
     const h = e.h;
     const alvo = prende((e.rolagem - this.topo) / this.altura);

@@ -6,9 +6,9 @@
  *
  * Aponta: arquivo que falta ou sobra, erro no console, pedido a outro site, rolagem lateral, texto
  * cortado, coberto ou por cima de outro, área de toque pequena, menu ou link direto que para no lugar errado,
- * conta das horas e mensagem do WhatsApp erradas, cena que não se ajusta ao aparelho. Também abre a
- * página sem movimento, sem placa de vídeo, sem JavaScript, com um arquivo que não chega e com um que
- * demora.
+ * conta das horas e mensagem do WhatsApp erradas, cena que não se ajusta ao aparelho, tela sem nada para ler.
+ * Também abre a página sem movimento, sem JavaScript, sem placa de vídeo, com a placa que cai no meio da
+ * leitura, com um arquivo que não chega e com um que demora.
  *
  * Precisa do Playwright (já vem na sessão do Claude na nuvem). O site não depende deste arquivo.
  */
@@ -114,7 +114,7 @@ async function abre(nome, [w, h], opcoes = {}, prepara, { parte = '', ate = 'loa
   p.on('pageerror', (e) => anota(`erro no JavaScript: ${e.message}`, nome));
   p.on('console', (m) => {
     if (m.type() !== 'error' && m.type() !== 'warning') return;
-    if (/GPU stall|ReadPixels|software WebGL/i.test(m.text()) || espera.falha) return; // aviso da placa de vídeo simulada
+    if (/GPU stall|ReadPixels|software WebGL|CONTEXT_LOST/i.test(m.text()) || espera.falha) return; // aviso da placa de vídeo simulada
     anota(`console: ${m.text().slice(0, 160)}`, nome);
   });
   p.on('response', (r) => r.status() >= 400 && !r.url().endsWith('/favicon.ico') && anota(`arquivo não carregou (${r.status()}): ${new URL(r.url()).pathname}`, nome));
@@ -133,6 +133,8 @@ async function comeca(p) {
   });
   await p.waitForTimeout(250);
 }
+/** Alguns navegadores não seguram a rolagem quando algo muda de altura acima: a prova desliga essa ajuda. */
+const semAncora = (p) => p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('overflow-anchor', 'none')));
 const vai = (p, seletor, telas = 0) =>
   p.evaluate(([s, t]) => {
     const e = document.querySelector(s);
@@ -227,11 +229,52 @@ const leitura = (p, naTela = false) =>
     return [...saida].slice(0, 6);
   }, naTela);
 
-/** Passa pelo site todo, no tamanho pedido. */
-async function passeio(tela) {
-  const nome = `${tela[0]}px`;
-  const p = await abre(nome, tela);
+/** Desce a página de meia em meia tela: sem as cenas de luz, em toda parada tem de haver um texto ou uma imagem. */
+async function vazias(p, nome, passo) {
+  const telas = await p.evaluate(() => document.documentElement.scrollHeight / innerHeight - 1);
+  for (let t = 0; t <= telas; t += 0.5) {
+    await vai(p, 'body', t);
+    await passo?.();
+    const nada = await p.evaluate(() => {
+      const some = (e) => { for (; e; e = e.parentElement) { const s = getComputedStyle(e); if (+s.opacity < 0.25 || s.visibility === 'hidden') return true; } return false; };
+      const solta = document.head.appendChild(document.createElement('style'));
+      solta.textContent = '* { pointer-events: auto !important; }';
+      const topo = document.querySelector('.topo').getBoundingClientRect().bottom;
+      const algo = [...document.querySelectorAll('main :is(h1, h2, h3, p, label, img, .botao)')].some((e) => {
+        const r = e.getBoundingClientRect();
+        const [y0, y1] = [Math.max(r.top, topo), Math.min(r.bottom, innerHeight)];
+        if (r.width < 4 || y1 - y0 < 12 || some(e)) return false;
+        const pilha = document.elementsFromPoint(Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 2), (y0 + y1) / 2);
+        const cima = pilha.slice(0, Math.max(0, pilha.findIndex((q) => q === e || e.contains(q))));
+        return !cima.some((q) => !q.contains(e) && +(getComputedStyle(q).backgroundColor.match(/[\d.]+/g)?.[3] ?? 1) > 0.5);
+      });
+      solta.remove();
+      return !algo;
+    });
+    if (nada) anota(`tela sem nada para ler, ${t} telas abaixo do começo`, nome);
+  }
+}
+
+/** Passa pelo site todo, no tamanho pedido. Com placaCai, a placa de vídeo para enquanto a pessoa lê um texto. */
+async function passeio(tela, placaCai) {
+  const nome = `${placaCai ? 'placa de vídeo que cai, ' : ''}${tela[0]}px`;
+  const p = await abre(nome, tela, {}, placaCai && semAncora);
   await comeca(p);
+  if (placaCai) {
+    const [parte, telas, texto] = placaCai;
+    await vai(p, parte, telas);
+    await anda(p, 1.6);
+    const lugar = () => p.$eval(texto, (e) => Math.round(e.getBoundingClientRect().top));
+    const antes = await lugar();
+    await p.evaluate(() => document.querySelector('#palco').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await p.waitForTimeout(300);
+    const pulo = (await lugar()) - antes;
+    if (Math.abs(pulo) > 3) anota(`o texto que a pessoa lia pulou ${pulo}px`, nome);
+    await p.waitForTimeout(4700); // o relógio do começo da página, de 4,5 s, não pode mais agir
+    const classe = await p.evaluate(() => document.documentElement.className);
+    if (classe.split(' ').sort().join() !== 'anima,desliza,sem-palco') anota(`os desenhos parados deviam assumir e o resto seguir animado; a página está "${classe}"`, nome);
+    await vazias(p, nome, async () => { await anda(p, 0.8); await p.waitForTimeout(250); }); // o tempo das letras entrarem
+  }
   for (const parte of PARTES) {
     const alto = await p.$eval(parte, (e) => e.offsetHeight / innerHeight);
     for (const onde of alto > 1.8 ? [0, 0.45, 0.8] : [0]) {
@@ -249,7 +292,7 @@ async function passeio(tela) {
         });
         if (folga < 12) anota(`a silhueta do contato encosta no texto (folga de ${folga}px)`, nome);
       }
-      await foto(p, `${tela[0]}-${parte.slice(1)}-${Math.round(onde * 100)}`);
+      await foto(p, `${placaCai ? 'placa-que-cai-' : ''}${tela[0]}-${parte.slice(1)}-${Math.round(onde * 100)}`);
     }
   }
   // a Divine fica presa na tela enquanto os slides saem: o texto não pode sumir atrás deles em momento nenhum
@@ -299,8 +342,7 @@ async function menu() {
 async function linkDireto(tela) {
   for (const alvo of ['contato', 'projetos']) {
     const nome = `link direto #${alvo}, ${tela[0]}px`;
-    // alguns navegadores não seguram a rolagem quando algo cresce acima: a prova desliga essa ajuda
-    const p = await abre(nome, tela, {}, (q) => q.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('overflow-anchor', 'none'))), { parte: `#${alvo}` });
+    const p = await abre(nome, tela, {}, semAncora, { parte: `#${alvo}` });
     await p.waitForFunction(() => window.__teste, null, { timeout: 25000 });
     await p.waitForTimeout(400);
     const topo = await p.evaluate((a) => Math.round(document.getElementById(a).getBoundingClientRect().top), alvo);
@@ -374,6 +416,7 @@ async function parada(nome, tela, opcoes, prepara, espera = 700) {
     l.filter((e) => { const s = getComputedStyle(e); return s.visibility === 'hidden' || !e.getBoundingClientRect().height || [e, ...function* (q) { while ((q = q.parentElement)) yield q; }(e)].some((q) => +getComputedStyle(q).opacity < 0.05); }).map((e) => e.textContent.trim().slice(0, 40)),
   );
   for (const t of some) anota(`título escondido: "${t}"`, nome);
+  await vazias(p, nome);
   if (fotos) await p.screenshot({ path: join(fotos, `${nome.replace(/\W+/g, '-')}.png`), fullPage: true });
   await p.context().close();
 }
@@ -407,9 +450,15 @@ if (lido) {
       [`arquivo que não chega ${t[0]}px`, () => parada(`arquivo que não chega, ${t[0]}px`, t, {}, arquivoPerdido)],
     ]),
   ].filter(([nome]) => nome.includes(so));
+  const esperam = [
+    ['arquivo que demora', () => demora(false)],
+    ['arquivo que demora, já rolou', () => demora(true)],
+    ['placa de vídeo que cai, 390px', () => passeio([390, 844], ['.papelada', 1.9, '.passo:nth-child(2) h2'])],
+    ['placa de vídeo que cai, 1440px', () => passeio([1440, 900], ['.servicos', 0.2, '.servicos h2'])],
+  ].filter(([nome]) => nome.includes(so));
   const faz = ([nome, prova]) => prova().catch((e) => anota(`a prova parou: ${e.message.split('\n')[0]}`, nome));
   await Promise.all([
-    ...(so ? [] : [false, true]).map((leu) => faz(['arquivo que demora', () => demora(leu)])), // estas quase só esperam: correm por fora
+    ...esperam.map(faz), // estas quase só esperam: correm por fora
     ...[1, 2, 3, 4].map(async () => { while (provas.length) await faz(provas.shift()); }),
   ]);
   await site.fecha();

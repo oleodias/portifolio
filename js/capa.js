@@ -166,11 +166,11 @@ export class Capa {
 
     this.#letras(e, ti, p, passaRisco);
     // os textos estão na mesma cena: a câmera passa por eles
-    const zt = 1 + (z - 1) * 0.9;
+    const zt = e.semPalco ? 1 : 1 + (z - 1) * 0.9;
     const some = 1 - faixa(p, 0.34, 0.52);
     const st = this.textos.style;
     st.transformOrigin = `${foco[0]}px ${foco[1]}px`;
-    st.transform = p > 0 ? `translate(${(centro[0] - foco[0]).toFixed(1)}px, ${(centro[1] - foco[1]).toFixed(1)}px) scale(${zt.toFixed(4)})` : 'none';
+    st.transform = zt > 1 ? `translate(${(centro[0] - foco[0]).toFixed(1)}px, ${(centro[1] - foco[1]).toFixed(1)}px) scale(${zt.toFixed(4)})` : 'none';
     st.opacity = some.toFixed(3);
     st.visibility = some <= 0 ? 'hidden' : '';
     this.lado.forEach((el, i) => {

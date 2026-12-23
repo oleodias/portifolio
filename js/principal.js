@@ -57,22 +57,12 @@ function iniciaPalco() {
     gl.scissor(0, Math.round(tela.height - y1 * e), tela.width, Math.max(0, Math.round((y1 - y0) * e)));
     saida();
   };
-  // sem placa de vídeo que acompanhe, os desenhos parados assumem e o resto da página continua
-  const desliga = () => {
-    estado.semPalco = true;
-    raiz.classList.remove('vivo');
-    raiz.classList.add('sem-palco');
-  };
-  tela.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    desliga();
-  });
   const muda = (nova) => {
     nitidez = nova;
     estado.leve = nova < inteira;
     ajusta();
   };
-  return { gl, ajusta, saida, faixaDaTela, ritmo: new Ritmo(inteira, muda, desliga) };
+  return { gl, ajusta, saida, faixaDaTela, ritmo: (desliga) => new Ritmo(inteira, muda, desliga) };
 }
 
 function mouse() {
@@ -96,7 +86,7 @@ async function comeca() {
   // se demorou, a página parada já apareceu: quem começou a ler continua nela
   const demorou = raiz.classList.contains('calmo');
   if (demorou && scrollY > 40) return semMovimento();
-  const { gl, ajusta, saida, faixaDaTela, ritmo } = palco;
+  const { gl, ajusta, saida, faixaDaTela } = palco;
   raiz.classList.remove('calmo');
   raiz.classList.add('vivo', 'anima');
   ajusta();
@@ -112,6 +102,24 @@ async function comeca() {
   riscos('.servico .antes');
   entradas();
   mouse();
+
+  // o aparelho não acompanhou, ou a placa de vídeo caiu: os desenhos parados assumem e o resto da página continua
+  const desliga = () => {
+    if (estado.semPalco) return;
+    estado.semPalco = true;
+    // sem as folhas, a papelada encolhe: quem está nela, ou já passou, continua lendo no mesmo lugar da tela
+    const lendo = papeis.lendo(scrollY);
+    const antes = lendo?.getBoundingClientRect().top;
+    raiz.classList.remove('vivo');
+    raiz.classList.add('sem-palco');
+    papeis.solta();
+    if (lendo) scrollBy({ top: lendo.getBoundingClientRect().top - antes, behavior: 'instant' });
+  };
+  const ritmo = palco.ritmo(desliga);
+  tela.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    desliga();
+  });
 
   let largura = innerWidth;
   const mede = () => {

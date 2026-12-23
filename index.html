@@ -29,7 +29,7 @@
 (function (r) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   r.className = 'espera';
-  function volta() { if (!r.classList.contains('vivo')) r.className = 'calmo'; }
+  function volta() { if (r.classList.contains('espera') && !r.classList.contains('vivo')) r.className = 'calmo'; }
   setTimeout(volta, 4500);
   addEventListener('error', function (e) { if (e.target.tagName === 'SCRIPT') volta(); }, true);
 })(document.documentElement);
