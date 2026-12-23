@@ -1,0 +1,54 @@
+# Portfólio do Leonardo: regras do projeto
+
+Site de uma página, em **HTML, CSS e JavaScript puros**, sem etapa de build. Fala com donos e gestores de pequenas e médias empresas que perdem horas com trabalho manual. O objetivo é a pessoa chamar no WhatsApp.
+
+O Leonardo é da área de TI. Explique em português simples, em partes curtas, e revise o código antes de entregar.
+
+O `README.md` diz onde muda cada coisa, como ver o site no computador e como colocar no ar.
+
+## Decisões do Leonardo
+Não desfazer sem ele pedir.
+- **Capa:** silhueta preta de perfil, olhando para a direita, sobre o degradê laranja e vermelho. Sem óculos, sem detalhe do rosto e sem estampa na camisa. É um desenho editável no `index.html`, não uma foto.
+- **A silhueta fica na capa e no contato.** Nenhuma foto ou rosto em outra parte.
+- **Projetos:** Divine Chocolates em destaque, depois Site da Ciamed e News Explorer. Outro projeto só entra quando ele pedir. Sem palco em 3D.
+- **Serviços, nesta ordem:** automações, sistemas internos, sites.
+- **WhatsApp é o botão principal.** O LinkedIn é a segunda opção.
+- **O risco é a assinatura do site:** o que era manual aparece riscado e, embaixo, como fica.
+- **Publicar só com o OK dele.**
+
+## Como a página funciona
+A história vai das 18:30 à manhã seguinte, e o relógio do topo (`js/topo.js`) segue a rolagem. As cenas de luz são desenhadas em um só `<canvas id="palco">`, preso atrás da página; `js/principal.js` escolhe qual aparece.
+
+A classe do `<html>` diz em que estado a página está:
+
+| Classe | Quando |
+|---|---|
+| `calmo` | Página parada e completa. É como ela nasce, e onde fica sem JavaScript, com menos movimento ou se um arquivo falhar. |
+| `espera` | Esperando as cenas de luz, por no máximo 4,5 s. Depois volta para `calmo`. |
+| `vivo` + `anima` | Tudo funcionando. |
+| `sem-palco` | O aparelho não acompanhou: os desenhos parados assumem e o resto continua animado. |
+| `desliza` | Os links do menu podem deslizar. Entra depois de carregar, para o link direto (`…/#contato`) já abrir no lugar. |
+
+- **Uma ou duas colunas:** a regra está em `umaColuna()`, em `js/util.js`, e nos `@media` do `css/estilo.css`. Mudou em um, mude no outro.
+- **Aparelho fraco:** `js/ritmo.js` baixa a nitidez antes de desligar as cenas.
+- **`window.__teste`** só existe em `127.0.0.1`. A conferência usa para andar o tempo.
+- **Mudou a silhueta?** Rode `node ferramentas/imagens.mjs`.
+
+## Regras
+1. **Caminhos sempre relativos** (`img/...`, `../fontes/...`), nunca começando com `/`: o GitHub Pages publica dentro de uma subpasta. A exceção são as linhas `og:`, que pedem o endereço completo.
+2. **Nada de build, React, Tailwind ou arquivo pedido a outro site** sem ele pedir.
+3. **A página precisa ser lida inteira em `calmo`.** Tudo que é novo começa por aí; a animação vem depois.
+4. **Textos** diretos, na primeira pessoa e sem promessa que não dê para cumprir. Número só quando for verdadeiro.
+5. Nunca colocar no repositório senhas, dados pessoais ou informação interna de cliente.
+
+## Qualidade
+- `node ferramentas/conferir.mjs` precisa responder "Tudo certo." antes de cada commit. `--so=390px` roda só uma parte e `--fotos=/pasta` salva fotos. Precisa do Playwright; o site não depende dele.
+- WCAG 2.1 AA: contraste 4,5:1 em textos, foco do teclado visível, área de toque de 44 px.
+- Toda animação respeita `prefers-reduced-motion`.
+- Problema novo que a conferência não viu: primeiro ensine a conferência a apontar, depois corrija.
+
+## Entrega
+- Uma branch por mudança, commit, PR e merge **só com aprovação do Leonardo**. Nunca direto na `main`.
+- Commits em português, no padrão Conventional Commits: imperativo, minúsculas, sem ponto final, título de até 72 letras e uma mudança por commit.
+- Sem assinatura de ferramenta em commits, PRs ou textos do repositório, e com o Leonardo (`oleodias`) como autor.
+- README atualizado junto com a mudança.
