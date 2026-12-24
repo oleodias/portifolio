@@ -248,7 +248,7 @@ export class Papeis {
     const vista = visao(6, mira[0], mira[1]);
     const mat = multiplica(camera, vista);
 
-    saida();
+    const [largura, altura] = saida();
     gl.disable(gl.STENCIL_TEST);
     gl.useProgram(this.prog.p);
     const u = this.prog.u;
@@ -271,7 +271,7 @@ export class Papeis {
     gl.uniform1f(u.uForcaPulso, suave(faixa(ordem, 0.75, 1)) * (1 - linha));
     gl.uniform1f(u.uClaro, suave(faixa(p, 0.0, 0.07)) * (1 - faixa(linha, 0.82, 1)));
     gl.uniform1f(u.uTexto, faixa(p, 0.04, 0.09) * (1 - faixa(p, 0.28, 0.38)));
-    gl.uniform2f(u.uTela, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.uniform2f(u.uTela, largura, altura);
     gl.uniform2f(u.uMeioTexto, 0.5, 0.47);
     gl.bindVertexArray(this.vao);
     gl.enable(gl.DEPTH_TEST);

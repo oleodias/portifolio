@@ -1,8 +1,10 @@
 // O céu, a luz e a silhueta: a cena da capa (pôr do sol) e a do contato (manhã).
 // Ordem de cada quadro: máscara da silhueta → borrada → raios → céu → poeira → silhueta.
+// O céu é liso: é desenhado menor e ampliado. Assim sobra folga para o contorno da silhueta
+// usar todos os pontos da tela, no computador e no celular.
 import { Folha, SORTEIO, TELA, carregaTextura, filtro, ligaTextura, programa } from './gl.js';
 import { montaMalha, posiciona } from './silhueta.js';
-import { sorteio } from './util.js';
+import { prende, sorteio } from './util.js';
 
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 
@@ -71,10 +73,9 @@ const F_CEU = `
 in vec2 uv; out vec4 cor;
 uniform vec3 uCores[6]; uniform float uPontos[6];
 uniform vec2 uCentro, uRaio, uSol, uTela, uCentroZoom;
-uniform float uBrilho, uExposicao, uGrao, uTempo, uZoom, uRaioDoSol, uForcaRaios, uDisco, uPiso;
-uniform vec3 uCorSol, uCorDisco; uniform vec4 uLugarDisco;
+uniform float uBrilho, uExposicao, uZoom, uRaioDoSol, uForcaRaios, uPiso;
+uniform vec3 uCorSol;
 uniform sampler2D uRaios;
-${SORTEIO}
 void main(){
   vec2 p = (uv - uCentroZoom) / uZoom + uCentroZoom;
   float d = length((p - uCentro) / uRaio);
@@ -95,18 +96,28 @@ void main(){
   c *= 1. - leque * vec3(.40, .66, .8);
   c = 1. - (1. - c) * (1. - uCorSol * luz * (1. - .92 * clamp(tapado * 1.5, 0., 1.)));
 
-  if (uDisco > 0.) {
-    vec2 q = (uv - uLugarDisco.xy) * vec2(uTela.x / uTela.y, 1.);
-    float borda = 1.5 / uTela.y;
-    float disco = smoothstep(uLugarDisco.z + borda, uLugarDisco.z - borda, length(q));
-    c = mix(c, uCorDisco, disco * uDisco);
-  }
-
   // o céu nasce do escuro: primeiro o vermelho, depois o laranja
   float e = clamp(uExposicao, 0., 1.);
   c = pow(c, vec3(mix(2.6, 1., e), mix(3.4, 1., e), mix(3.8, 1., e))) * smoothstep(0., .55, e);
+  cor = vec4(c, 1.);
+}`;
 
-  float g = sorteia(gl_FragCoord.xy + fract(uTempo) * 917.) + sorteia(gl_FragCoord.yx + fract(uTempo) * 431.) - 1.;
+// O céu ampliado, com o que precisa ser nítido: o disco do sol e o grão de filme.
+const F_FUNDO = `
+in vec2 uv; out vec4 cor;
+uniform sampler2D uCeu; uniform float uDisco, uGrao, uGranulo, uTempo, uDpr; uniform vec2 uTela;
+uniform vec3 uCorDisco; uniform vec4 uLugarDisco;
+${SORTEIO}
+void main(){
+  vec3 c = texture(uCeu, vec2(uv.x, 1. - uv.y)).rgb;
+  if (uDisco > 0.) {
+    vec2 q = (uv - uLugarDisco.xy) * vec2(uTela.x / uTela.y, 1.);
+    float borda = 1.5 / (uTela.y * uDpr);
+    float disco = smoothstep(uLugarDisco.z + borda, uLugarDisco.z - borda, length(q));
+    c = mix(c, uCorDisco, disco * uDisco);
+  }
+  vec2 p = floor(gl_FragCoord.xy / uGranulo) + .5;
+  float g = sorteia(p + fract(uTempo) * 917.) + sorteia(p.yx + fract(uTempo) * 431.) - 1.;
   float cinza = .5 + g * .42;
   vec3 grao = mix(2. * c * cinza, 1. - 2. * (1. - c) * (1. - cinza), step(.5, c));
   cor = vec4(mix(c, grao, uGrao), 1.);
@@ -138,11 +149,11 @@ void main(){
 const F_CORPO = `
 in vec2 vQuadro; in vec2 vUv; out vec4 cor;
 uniform vec3 uCor, uCorSol; uniform float uAlfa, uBorda, uTronco, uRelevoForca, uExposicao;
-uniform vec2 uSol, uTela; uniform vec3 uLuzes;
+uniform vec2 uSol, uTela; uniform float uAlcance; uniform vec3 uLuzes;
 uniform sampler2D uBorrada, uRelevo;
 void main(){
   float m = texture(uBorrada, vec2(vUv.x, 1. - vUv.y)).r;
-  vec2 v = (vUv - uSol) * vec2(uTela.x / uTela.y, 1.);
+  vec2 v = (vUv - uSol) * uTela / uAlcance;
   float perto = exp(-dot(v, v) * 6.5);
   float borda = smoothstep(.80, .46, m);
   // perto do sol a luz escapa pelo contorno: vermelha por dentro, laranja na beirada
@@ -202,13 +213,15 @@ export class Ceu {
     this.pBorra = programa(gl, TELA, F_BORRA);
     this.pRaios = programa(gl, TELA, F_RAIOS);
     this.pCeu = programa(gl, TELA, F_CEU);
+    this.pFundo = programa(gl, TELA, F_FUNDO);
     this.pPoeira = programa(gl, V_POEIRA, F_POEIRA);
     this.pCorpo = programa(gl, V_MALHA, F_CORPO);
 
-    this.mascara = new Folha(gl, true);
+    this.mascara = new Folha(gl, { estencil: true });
     this.borraA = new Folha(gl);
     this.borraB = new Folha(gl);
     this.raios = new Folha(gl);
+    this.fundo = new Folha(gl, { fina: true });
     this.texto = null;
 
     // relevo da camisa: enquanto a imagem não chega, um ponto preto
@@ -255,7 +268,7 @@ export class Ceu {
   }
 
   /**
-   * q: { w, h (px da página), dpr, tempo, figura: {x, y, escala}, zoom, foco:[x,y], centro:[x,y],
+   * q: { w, h (px da página), dpr (pontos por px na tela), nitidez (pontos por px do céu), tempo, figura: {x, y, escala}, zoom, foco:[x,y], centro:[x,y],
    *      pose, ceu, centroCeu, raioCeu, sol:[x,y] (0 a 1), brilho, corSol, exposicao, grao,
    *      forcaTexto, corpo (0 a 1), disco }
    */
@@ -284,7 +297,9 @@ export class Ceu {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, pontos);
     gl.bufferSubData(gl.ARRAY_BUFFER, pontos.byteLength, new Float32Array([x0 - 2, y0 - 2, x1 + 2, y0 - 2, x0 - 2, y1 + 2, x1 + 2, y1 + 2]));
 
-    const meia = q.leve ? 0.34 : 0.5;
+    // no celular o desenho tem metade do tamanho: as etapas da luz ficam mais finas na mesma medida,
+    // senão o fio de luz do contorno vira uma faixa borrada em volta do rosto
+    const meia = prende(0.46 / q.figura.escala, 0.5, 1.3) * (q.leve ? 0.68 : 1);
     this.mascara.tamanho(q.w * meia, q.h * meia);
     this.borraA.tamanho(q.w * meia * 0.5, q.h * meia * 0.5);
     this.borraB.tamanho(q.w * meia * 0.5, q.h * meia * 0.5);
@@ -306,7 +321,7 @@ export class Ceu {
     gl.useProgram(this.pBorra.p);
     this.borraA.usa();
     ligaTextura(gl, 0, this.mascara.textura, this.pBorra.u.uFonte);
-    const passo = Math.max(0.9, q.h / 760);
+    const passo = 2.6 * q.figura.escala * meia; // sempre a mesma grossura, medida no desenho
     gl.uniform2f(this.pBorra.u.uPasso, passo / this.borraA.w, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.borraB.usa();
@@ -335,8 +350,10 @@ export class Ceu {
     gl.uniform1f(this.pRaios.u.uSemente, (q.tempo * 60) % 61);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // 4. céu
-    saida();
+    // 4. céu: menor que a tela, porque é liso
+    const liso = Math.min(q.nitidez, 1);
+    this.fundo.tamanho(q.w * liso, q.h * liso);
+    this.fundo.usa();
     const c = this.pCeu;
     gl.useProgram(c.p);
     gl.uniform3fv(c.u.uCores, q.ceu.cores.flat());
@@ -349,19 +366,27 @@ export class Ceu {
     gl.uniform1f(c.u.uZoom, 1 + (q.zoom - 1) * 0.12);
     gl.uniform1f(c.u.uBrilho, q.brilho);
     gl.uniform1f(c.u.uExposicao, q.exposicao);
-    gl.uniform1f(c.u.uGrao, q.grao);
-    gl.uniform1f(c.u.uTempo, Math.floor(q.tempo * 18) / 18);
     gl.uniform1f(c.u.uRaioDoSol, q.raioDoSol ?? 0.34);
     gl.uniform1f(c.u.uForcaRaios, q.forcaRaios ?? 1);
     gl.uniform1f(c.u.uPiso, q.piso ?? 0.16);
     gl.uniform3fv(c.u.uCorSol, q.corSol);
-    gl.uniform1f(c.u.uDisco, q.disco ? q.disco.forca : 0);
-    if (q.disco) {
-      gl.uniform4f(c.u.uLugarDisco, q.disco.x, q.disco.y, q.disco.r, 0);
-      gl.uniform3fv(c.u.uCorDisco, q.disco.cor);
-    }
     ligaTextura(gl, 0, this.raios.textura, c.u.uRaios);
     gl.bindVertexArray(this.vazio);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    saida();
+    const f = this.pFundo;
+    gl.useProgram(f.p);
+    gl.uniform2f(f.u.uTela, q.w, q.h);
+    gl.uniform1f(f.u.uDpr, q.dpr);
+    gl.uniform1f(f.u.uGrao, q.grao);
+    gl.uniform1f(f.u.uGranulo, Math.max(1, Math.round(q.dpr / 2))); // em tela muito fina o grão sumiria
+    gl.uniform1f(f.u.uTempo, Math.floor(q.tempo * 18) / 18);
+    gl.uniform1f(f.u.uDisco, q.disco ? q.disco.forca : 0);
+    if (q.disco) {
+      gl.uniform4f(f.u.uLugarDisco, q.disco.x, q.disco.y, q.disco.r, 0);
+      gl.uniform3fv(f.u.uCorDisco, q.disco.cor);
+    }
+    ligaTextura(gl, 0, this.fundo.textura, f.u.uCeu);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // 5. poeira na luz
@@ -371,7 +396,7 @@ export class Ceu {
       const p = this.pPoeira;
       gl.useProgram(p.p);
       gl.uniform1f(p.u.uTempo, q.tempo);
-      gl.uniform1f(p.u.uDpr, q.dpr);
+      gl.uniform1f(p.u.uDpr, q.dpr * prende(q.figura.escala / 0.9, 0.5, 1)); // no celular o grão de poeira também é menor
       gl.uniform2fv(p.u.uSol, q.sol);
       gl.uniform2f(p.u.uTela, q.w, q.h);
       gl.uniform2fv(p.u.uDesvio, q.desvioPoeira || [0, 0]);
@@ -394,6 +419,7 @@ export class Ceu {
       gl.uniform1f(s.u.uExposicao, q.exposicao);
       gl.uniform2fv(s.u.uSol, q.sol);
       gl.uniform2f(s.u.uTela, q.w, q.h);
+      gl.uniform1f(s.u.uAlcance, Math.min(q.h, 1080 * q.figura.escala)); // a luz do contorno se apaga na mesma parte do rosto em qualquer tela
       gl.uniform3fv(s.u.uLuzes, q.luzes || [1, 1, 1]);
       ligaTextura(gl, 1, this.borraB.textura, s.u.uBorrada);
       ligaTextura(gl, 2, this.relevo, s.u.uRelevo);

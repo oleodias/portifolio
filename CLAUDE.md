@@ -11,6 +11,7 @@ Não desfazer sem ele pedir.
 - **Capa:** silhueta preta de perfil, olhando para a direita, sobre o degradê laranja e vermelho. Sem óculos, sem detalhe do rosto e sem estampa na camisa. É um desenho editável no `index.html`, não uma foto.
 - **A silhueta fica na capa e no contato.** Nenhuma foto ou rosto em outra parte.
 - **O rosto não muda de formato quando a cabeça segue o mouse.** A cabeça é rígida; quem dobra é o pescoço (`js/silhueta.js`).
+- **No celular a silhueta é tão nítida quanto no computador.**
 - **Projetos:** Divine Chocolates em destaque, depois Site da Ciamed e News Explorer. Outro projeto só entra quando ele pedir. Sem palco em 3D.
 - **Serviços, nesta ordem:** automações, sistemas internos, sites.
 - **WhatsApp é o botão principal.** O LinkedIn é a segunda opção.
@@ -31,7 +32,8 @@ A classe do `<html>` diz em que estado a página está:
 | `desliza` | Os links do menu podem deslizar. Entra depois de carregar, para o link direto (`…/#contato`) já abrir no lugar. |
 
 - **Uma ou duas colunas:** a regra está em `umaColuna()`, em `js/util.js`, e nos `@media` do `css/estilo.css`. Mudou em um, mude no outro.
-- **Aparelho fraco:** `js/ritmo.js` baixa a nitidez antes de desligar as cenas.
+- **Duas nitidezes** (`js/palco.js`): `estado.dpr` é a da tela e acompanha o aparelho, porque nela sai o contorno da silhueta; `estado.nitidez` é a das cenas pesadas e do céu.
+- **Aparelho fraco:** `js/ritmo.js` baixa a `estado.nitidez` antes de desligar as cenas.
 - **`window.__teste`** só existe em `127.0.0.1`. A conferência usa para andar o tempo.
 - **Mudou a silhueta?** Rode `node ferramentas/imagens.mjs`.
 

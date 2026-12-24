@@ -586,7 +586,7 @@ export class Vale {
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(this.luzProg.p);
     comum(this.luzProg.u);
-    gl.uniform1f(this.luzProg.u.uTamanho, e.dpr * Math.sqrt(this.escala / 900));
+    gl.uniform1f(this.luzProg.u.uTamanho, e.nitidez * Math.sqrt(this.escala / 900));
     gl.bindVertexArray(this.vaoLuz);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufForca);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.forcas);

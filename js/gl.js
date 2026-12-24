@@ -21,13 +21,21 @@ export function programa(gl, vertice, fragmento) {
   return { p, u };
 }
 
-/** Tela fora da página onde uma etapa desenha para a seguinte usar. */
+/**
+ * Tela fora da página onde uma etapa desenha para a seguinte usar (.textura).
+ * estencil: com recorte e profundidade. fina: 1024 tons por cor, para o degradê não marcar faixas.
+ * amostras: contorno liso; nesse caso a textura só fica pronta depois de acaba().
+ */
 export class Folha {
-  constructor(gl, comEstencil = false) {
+  constructor(gl, { estencil = false, fina = false, amostras = 0 } = {}) {
     this.gl = gl;
+    this.fina = fina;
     this.textura = gl.createTexture();
-    this.fb = gl.createFramebuffer();
-    this.estencil = comEstencil ? gl.createRenderbuffer() : null;
+    this.pronta = gl.createFramebuffer();
+    this.estencil = estencil ? gl.createRenderbuffer() : null;
+    this.amostras = Math.min(amostras, gl.getParameter(gl.MAX_SAMPLES));
+    this.cor = this.amostras ? gl.createRenderbuffer() : null;
+    this.fb = this.amostras ? gl.createFramebuffer() : this.pronta;
     this.w = 0;
     this.h = 0;
   }
@@ -39,21 +47,34 @@ export class Folha {
     this.w = w;
     this.h = h;
     gl.bindTexture(gl.TEXTURE_2D, this.textura);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (this.fina) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, w, h, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     filtro(gl);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.pronta);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.textura, 0);
-    if (this.estencil) {
-      gl.bindRenderbuffer(gl.RENDERBUFFER, this.estencil);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, this.estencil);
-    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
+    const guarda = (onde, em, formato) => {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, onde);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.amostras, formato, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, em, gl.RENDERBUFFER, onde);
+    };
+    if (this.cor) guarda(this.cor, gl.COLOR_ATTACHMENT0, gl.RGBA8);
+    if (this.estencil) guarda(this.estencil, gl.DEPTH_STENCIL_ATTACHMENT, gl.DEPTH24_STENCIL8);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   usa() {
     const { gl } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
     gl.viewport(0, 0, this.w, this.h);
+  }
+  /** Junta as amostras de cada ponto na textura. */
+  acaba() {
+    const { gl, w, h } = this;
+    if (!this.amostras) return;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fb);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.pronta);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_STENCIL_ATTACHMENT]); // o celular não precisa guardar
   }
 }
 
@@ -95,6 +116,11 @@ void main(){
   uv = vec2(p.x, 1. - p.y);
   gl_Position = vec4(p * 2. - 1., 0., 1.);
 }`;
+
+/** Copia uma folha para a tela, no tamanho que a tela tiver. */
+export const COPIA = `
+in vec2 uv; uniform sampler2D uFonte; out vec4 cor;
+void main(){ cor = texture(uFonte, vec2(uv.x, 1. - uv.y)); }`;
 
 export const SORTEIO = `
 float sorteia(vec2 p){

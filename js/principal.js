@@ -3,10 +3,10 @@ import { Capa } from './capa.js';
 import { Conta } from './conta.js';
 import { Contato, Tarefa } from './contato.js';
 import { Ceu } from './ceu.js';
+import { iniciaPalco } from './palco.js';
 import { Papeis } from './papeis.js';
 import { Divine, Previa, Titulo } from './projetos.js';
 import { Esteira } from './esteira.js';
-import { Ritmo } from './ritmo.js';
 import { Fluxo, Lampada, Quadro, RaioX } from './servicos.js';
 import { entradas, marcaEntradas, riscos } from './texto.js';
 import { Topo } from './topo.js';
@@ -20,50 +20,13 @@ const tela = $('#palco');
 const estado = {
   tempo: 0,
   dt: 0.016,
-  dpr: 1,
+  dpr: 1, // pontos por pixel na tela
+  nitidez: 1, // e nas cenas pesadas (js/palco.js)
   leve: false,
   rolagem: 0,
   h: innerHeight,
   mouse: { x: 0, y: 0, ativo: false, fino: false, quando: -99 },
 };
-
-function iniciaPalco() {
-  const gl = tela.getContext('webgl2', { alpha: false, antialias: true, stencil: true, depth: true, powerPreference: 'high-performance' });
-  if (!gl) return null;
-  const inteira = Math.min(devicePixelRatio || 1, 2);
-  let nitidez = inteira;
-  const ajusta = () => {
-    estado.dpr = Math.min(nitidez, 3400 / Math.max(innerWidth, 1));
-    const w = Math.max(2, Math.round(tela.clientWidth * estado.dpr));
-    const h = Math.max(2, Math.round(tela.clientHeight * estado.dpr));
-    estado.h = tela.clientHeight || innerHeight; // no celular muda quando a barra do navegador some
-    if (tela.width !== w || tela.height !== h) {
-      tela.width = w;
-      tela.height = h;
-    }
-  };
-  const saida = () => {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, tela.width, tela.height);
-    gl.clearColor(0.02, 0.02, 0.02, 1);
-    gl.clearStencil(0);
-    gl.stencilMask(0xff);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-  };
-  /** Prepara só uma faixa da tela (y0 a y1, em px da página), para duas cenas dividirem o quadro. */
-  const faixaDaTela = (y0, y1) => () => {
-    const e = tela.height / Math.max(tela.clientHeight, 1);
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, Math.round(tela.height - y1 * e), tela.width, Math.max(0, Math.round((y1 - y0) * e)));
-    saida();
-  };
-  const muda = (nova) => {
-    nitidez = nova;
-    estado.leve = nova < inteira;
-    ajusta();
-  };
-  return { gl, ajusta, saida, faixaDaTela, ritmo: (desliga) => new Ritmo(inteira, muda, desliga) };
-}
 
 function mouse() {
   const m = estado.mouse;
@@ -80,13 +43,13 @@ function mouse() {
 }
 
 async function comeca() {
-  const palco = iniciaPalco();
+  const palco = iniciaPalco(tela, estado);
   if (!palco) return semMovimento();
   await Promise.race([Promise.all([document.fonts.load('400 100px "League Gothic"'), document.fonts.load('400 18px "Sofia Sans"')]), new Promise((r) => setTimeout(r, 2200))]).catch(() => {});
   // se demorou, a página parada já apareceu: quem começou a ler continua nela
   const demorou = raiz.classList.contains('calmo');
   if (demorou && scrollY > 40) return semMovimento();
-  const { gl, ajusta, saida, faixaDaTela } = palco;
+  const { gl, ajusta, mostra } = palco;
   raiz.classList.remove('calmo');
   raiz.classList.add('vivo', 'anima');
   ajusta();
@@ -164,14 +127,12 @@ async function comeca() {
       raiz.classList.remove('espera');
     }
     if (scrollY >= papeis.topo) capa.esconde();
-    if (papeis.visivel(scrollY)) papeis.quadro(estado, saida);
-    else if (scrollY < papeis.topo) capa.quadro(estado, saida);
+    if (papeis.visivel(scrollY)) mostra(papeis, { pesada: true });
+    else if (scrollY < papeis.topo) mostra(capa);
     else {
       const divisa = prende(contato.secao.getBoundingClientRect().top, 0, estado.h);
-      if (vale.visivel(scrollY)) vale.quadro(estado, faixaDaTela(prende(vale.topo - scrollY, 0, estado.h), divisa));
-      gl.disable(gl.SCISSOR_TEST);
-      if (contato.visivel()) contato.quadro(estado, faixaDaTela(divisa, estado.h));
-      gl.disable(gl.SCISSOR_TEST);
+      if (vale.visivel(scrollY)) mostra(vale, { pesada: true, y0: prende(vale.topo - scrollY, 0, estado.h), y1: divisa });
+      if (contato.visivel()) mostra(contato, { y0: divisa });
     }
     for (const parte of partes) parte.quadro(estado);
     linhaLuz.classList.toggle('pega', papeis.fim - scrollY <= estado.h / 2 + 1); // a borda da parte seguinte assume a linha
@@ -181,7 +142,7 @@ async function comeca() {
     requestAnimationFrame(quadro);
   };
   // só na máquina de quem desenvolve: anda um tempo exato e desenha
-  if (location.hostname === '127.0.0.1') window.__teste = { estado, capa, papeis, partes, vale, contato, passo: (s, n = 1) => { estado.parado = true; for (let i = 0; i < n; i++) { antes = 0; quadro(s * 1000); } } };
+  if (location.hostname === '127.0.0.1') window.__teste = { estado, capa, papeis, partes, vale, contato, nitidez: palco.muda, passo: (s, n = 1) => { estado.parado = true; for (let i = 0; i < n; i++) { antes = 0; quadro(s * 1000); } } };
   requestAnimationFrame(quadro);
 }
 

@@ -44,6 +44,9 @@ export class Capa {
     const base = this.fixa.getBoundingClientRect();
     const f = this.figura.getBoundingClientRect();
     this.lugar = { x: f.left - base.left, y: f.top - base.top, escala: f.width / 1672 };
+    // sem mouse, a luz sai do alto do cabelo. No celular a silhueta fica em outro ponto da tela, e a luz vai junto
+    const { x, y, escala } = this.lugar;
+    this.casa = this.celular || this.h <= 500 ? [(x + 488 * escala) / this.w, (y + 73 * escala) / this.h] : [0.31, 0.12];
     for (const l of this.letras) {
       const r = l.el.getBoundingClientRect();
       l.x = r.left - base.left + r.width / 2;
@@ -117,7 +120,7 @@ export class Capa {
 
     // ---- sol: nasce atrás dele e depois vai atrás do mouse
     const nasce = saiForte(faixa(ti, 0.1, 2.5));
-    const casa = this.celular ? [0.36, 0.16] : [0.31, 0.12];
+    const { casa } = this;
     const vai = usaMouse ? [mouse.x / w, mouse.y / h] : [casa[0] + 0.03 * Math.sin(e.tempo * 0.23), casa[1] + 0.03 * Math.cos(e.tempo * 0.19)];
     this.sol[0] = amortece(this.sol[0], vai[0], 3.4, e.dt);
     this.sol[1] = ti < 2.5 ? mistura(1.35, casa[1], nasce) : amortece(this.sol[1], vai[1], 3.4, e.dt);
@@ -134,6 +137,7 @@ export class Capa {
         w,
         h: alta,
         dpr: e.dpr,
+        nitidez: e.nitidez,
         leve: e.leve,
         semDesenho: e.semDesenho,
         tempo: e.tempo,

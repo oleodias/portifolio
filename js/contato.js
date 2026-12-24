@@ -141,6 +141,7 @@ export class Contato {
         w,
         h,
         dpr: e.dpr,
+        nitidez: e.nitidez,
         leve: e.leve,
         semDesenho: e.semDesenho,
         tempo: e.tempo,

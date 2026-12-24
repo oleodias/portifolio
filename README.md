@@ -68,13 +68,14 @@ HTML, CSS e JavaScript puros. Não tem instalação, não tem etapa de build e n
 | `js/principal.js` | Liga tudo e escolhe a cena de cada altura da página |
 | `js/capa.js`, `silhueta.js`, `olhar.js` | A capa e a cabeça que segue o mouse |
 | `js/ceu.js`, `gl.js` | O céu, a luz e os raios |
+| `js/palco.js`, `ritmo.js` | A nitidez de cada cena, conforme a tela e a força do aparelho |
 | `js/papeis.js` | A papelada e a esteira |
 | `js/servicos.js`, `conta.js` | As demonstrações e a conta das horas |
 | `js/projetos.js`, `vale.js`, `esteira.js` | Projetos, a paisagem e a faixa de tecnologias |
 | `js/contato.js`, `zap.js` | O campo da tarefa e o WhatsApp |
-| `js/topo.js`, `texto.js`, `ritmo.js`, `util.js` | Relógio e menu, letras animadas, ajuste ao aparelho e contas pequenas |
+| `js/topo.js`, `texto.js`, `util.js` | Relógio e menu, letras animadas e contas pequenas |
 
-Quem prefere menos movimento ou está sem JavaScript vê a página inteira, parada. Se o aparelho não acompanha as cenas de luz, elas perdem um pouco de nitidez e, em último caso, os desenhos parados assumem.
+Quem prefere menos movimento ou está sem JavaScript vê a página inteira, parada. A silhueta usa todos os pontos da tela, no computador e no celular. Se o aparelho não acompanha, primeiro as cenas pesadas perdem um pouco de nitidez e, em último caso, os desenhos parados assumem.
 
 ---
 

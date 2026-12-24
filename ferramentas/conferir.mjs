@@ -407,6 +407,61 @@ async function rosto(tela) {
   await p.context().close();
 }
 
+/** A silhueta tão nítida no celular quanto no computador: todos os pontos da tela e o mesmo fio de luz no contorno. */
+async function contorno(tela, pontos) {
+  const nome = `contorno, ${tela[0]}px`;
+  const p = await abre(nome, tela, { deviceScaleFactor: pontos });
+  await comeca(p);
+  for (const parte of ['capa', 'contato']) {
+    const alto = await p.$eval(`.${parte}`, (e) => e.offsetHeight / innerHeight);
+    await vai(p, `.${parte}`, parte === 'contato' ? alto - 1 : 0);
+    await p.waitForTimeout(120);
+    const achou = await p.evaluate(async ({ parte, pontos }) => {
+      const { estado, passo, nitidez } = __teste;
+      const cena = __teste[parte];
+      const palco = document.querySelector('#palco');
+      const gl = palco.getContext('webgl2');
+      const { n, base, peso, pontos: malha } = cena.ceu.malha;
+      const desenha = () => { for (let i = 0; i < 40; i++) { estado.semDesenho = i < 39; passo(0.05); } };
+      const densidade = () => palco.width / palco.clientWidth;
+      const saida = [];
+      desenha();
+      // anda do contorno para dentro da cabeça, em três alturas: quanto falta para chegar ao preto?
+      const { x, y, escala } = cena.lugar;
+      const esquerda = Math.min(...Array.from({ length: n }, (_, i) => (peso[i] > 0.999 ? malha[i * 2] : 1e9)));
+      const direita = Math.max(...Array.from({ length: n }, (_, i) => (peso[i] > 0.999 ? malha[i * 2] : -1e9)));
+      const largura = (direita - esquerda) * escala;
+      let soma = 0;
+      const alturas = [[330, 370], [400, 500], [520, 560]];
+      for (const [y0, y1] of alturas) {
+        let ponta = -1;
+        for (let i = 0; i < n; i++) if (peso[i] > 0.999 && base[i * 2 + 1] > y0 && base[i * 2 + 1] < y1 && (ponta < 0 || malha[i * 2] > malha[ponta * 2])) ponta = i;
+        const k = densidade();
+        const [px, py] = [(x + malha[ponta * 2] * escala) * k, (y + malha[ponta * 2 + 1] * escala) * k];
+        const cor = new Uint8Array(4 * 400);
+        gl.readPixels(Math.round(px) - 399, Math.round(palco.height - py), 400, 1, gl.RGBA, gl.UNSIGNED_BYTE, cor);
+        let i = 398;
+        while (i > 0 && Math.max(cor[i * 4], cor[i * 4 + 1], cor[i * 4 + 2]) > 16) i--;
+        soma += (399 - i) / k;
+      }
+      const fio = (soma / alturas.length / largura) * 100;
+      if (fio > 2) saida.push(`o contorno da silhueta fica borrado: a luz entra ${fio.toFixed(1)}% da largura da cabeça (no computador, perto de 1%)`);
+      if (densidade() < Math.min(pontos, 3) - 0.2) saida.push(`a silhueta usa ${densidade().toFixed(1)} pontos por pixel numa tela que tem ${pontos}`);
+      // num aparelho fraco a cena fica mais leve, mas o contorno não pode serrilhar
+      const antes = palco.width;
+      nitidez(0.6);
+      desenha();
+      if (densidade() < Math.min(pontos, 2) - 0.01) saida.push(`em aparelho fraco a silhueta cai para ${densidade().toFixed(1)} pontos por pixel`);
+      nitidez(Math.min(pontos, 2));
+      desenha();
+      if (palco.width !== antes) saida.push('a silhueta não volta à nitidez de antes');
+      return saida;
+    }, { parte, pontos });
+    for (const a of achou) anota(a, `${nome}, .${parte}`);
+  }
+  await p.context().close();
+}
+
 /** Cada item do menu para na borda da parte certa e fica marcado. */
 async function menu() {
   const p = await abre('menu', [1280, 720]);
@@ -546,6 +601,7 @@ if (lido) {
     ...[[390, 844], [1440, 900]].map((t) => [`aparelho lento ${t[0]}px`, () => lento(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`conta ${t[0]}px`, () => conta(t, lido.numero)]),
     ...[[390, 844], [820, 1180], [844, 390], [1024, 768], [1440, 900]].map((t) => [`rosto ${t[0]}px`, () => rosto(t)]),
+    ...[[[390, 844], 3], [[844, 390], 3], [[1440, 900], 1]].map(([t, pontos]) => [`contorno ${t[0]}px`, () => contorno(t, pontos)]),
     ...[[390, 844], [1440, 900]].flatMap((t) => [
       [`sem movimento ${t[0]}px`, () => parada(`sem movimento, ${t[0]}px`, t, { reducedMotion: 'reduce' })],
       [`sem placa de vídeo ${t[0]}px`, () => parada(`sem placa de vídeo, ${t[0]}px`, t, {}, semPlaca)],
