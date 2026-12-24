@@ -230,8 +230,11 @@
   <svg viewBox="0 0 1672 941" class="figura figura-manha" aria-hidden="true"><use href="#figura-corpo"></use></svg>
   <div class="contato-texto">
     <h2 id="t-contato"><label for="tarefa">O que você faz à mão toda semana?</label></h2>
-    <div class="escrita"><span class="espelho" aria-hidden="true"><s class="risca"></s></span><textarea id="tarefa" rows="1" maxlength="90" placeholder="copio pedidos para a planilha" autocomplete="off" spellcheck="false"></textarea></div>
-    <p class="apoio" aria-live="polite">Escreva do seu jeito. A mensagem já vai pronta.</p>
+    <div class="conversa" hidden><!-- aparece quando o js/tarefa.js liga: é ele que leva o texto ao WhatsApp -->
+      <div class="escrita"><span class="espelho" aria-hidden="true"><s class="risca"></s></span><textarea id="tarefa" rows="1" maxlength="90" placeholder="copio pedidos para a planilha" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="apoio"></textarea></div>
+      <p class="apoio" id="apoio" aria-live="polite">Escreva na linha e já entra na mensagem.</p>
+      <p class="recado"></p>
+    </div>
     <p class="acoes"><a class="botao" data-zap="tarefa" href="https://wa.me/">Mandar no WhatsApp</a><a class="elo" href="https://www.linkedin.com/in/leonardodiascaumo/" target="_blank" rel="noopener">Prefiro o LinkedIn</a></p>
   </div>
 </section>

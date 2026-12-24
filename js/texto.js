@@ -33,13 +33,15 @@ export function separa(elemento) {
 function emLetras(elemento) {
   const texto = elemento.textContent;
   elemento.textContent = '';
-  if (elemento.tagName !== 'LABEL') elemento.setAttribute('aria-label', texto);
+  // o leitor de tela recebe a frase inteira. Em uma etiqueta de campo, quem fala por ela são o título e o campo
+  const falam = elemento.control ? [elemento.parentElement, elemento.control] : [elemento];
+  for (const e of falam) e.setAttribute('aria-label', texto);
   let n = 0;
   texto.split(' ').forEach((palavra, i) => {
     if (i) elemento.append(' ');
     const p = document.createElement('span');
     p.className = 'palavra';
-    if (elemento.tagName !== 'LABEL') p.setAttribute('aria-hidden', 'true');
+    p.setAttribute('aria-hidden', 'true');
     p.textContent = palavra;
     elemento.append(p);
     for (const l of separa(p)) l.style.setProperty('--i', n++);

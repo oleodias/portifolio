@@ -27,7 +27,7 @@ Uma página só, que atravessa uma noite de trabalho. Começa às 18:30, no fim 
 | **A conta** | Dois controles mostram quantas horas por mês a tarefa repetida consome. |
 | **Projetos** | Divine Chocolates, Site da Ciamed e News Explorer. |
 | **Sobre** | Encantado antes do amanhecer. As janelas acendem perto do mouse. |
-| **Contato** | A pessoa escreve o que faz à mão e a mensagem do WhatsApp já sai pronta. |
+| **Contato** | Uma barrinha pisca na linha e um exemplo se escreve sozinho. A pessoa escreve o dela, a tarefa é riscada e a mensagem aparece como vai chegar no WhatsApp. |
 | **Rodapé** | Os riscos engrossam até virar uma folha clara. Nela estão os links e o nome, que ocupa a tela de uma margem à outra. |
 
 <div align="center">
@@ -50,7 +50,8 @@ Abrir o `index.html` com dois cliques mostra a página parada, sem as animaçõe
 | O quê | Onde |
 |---|---|
 | **Número do WhatsApp** | `js/zap.js`, na linha `NUMERO`. Vazio, o WhatsApp abre e a pessoa escolhe o contato. |
-| Mensagem que vai no WhatsApp | `js/zap.js`, em `mensagem` |
+| Mensagem que vai no WhatsApp | `js/zap.js`, em `mensagem`. A prévia na tela usa a mesma frase. |
+| Exemplos que se escrevem no contato | `js/tarefa.js`, na `lista`. Até 29 letras cada um. |
 | Textos, projetos e links | `index.html` |
 | Rodapé: links, cidade e, no futuro, o CNPJ | fim do `index.html`, em `<footer class="rodape">` |
 | Cores e fontes | começo de `css/estilo.css` |
@@ -74,7 +75,8 @@ HTML, CSS e JavaScript puros. Não tem instalação, não tem etapa de build e n
 | `js/papeis.js` | A papelada e a esteira |
 | `js/servicos.js`, `conta.js` | As demonstrações e a conta das horas |
 | `js/projetos.js`, `vale.js`, `esteira.js` | Projetos, a paisagem e a faixa de tecnologias |
-| `js/contato.js`, `zap.js` | O campo da tarefa e o WhatsApp |
+| `js/contato.js` | O amanhecer e a silhueta que olha para o que a pessoa escreve |
+| `js/tarefa.js`, `zap.js` | O campo da tarefa, a prévia e a mensagem do WhatsApp |
 | `js/folha.js`, `rodape.js` | Os riscos que viram folha clara e o nome no fim da página |
 | `js/topo.js`, `texto.js`, `util.js` | Relógio e menu, letras animadas e contas pequenas |
 

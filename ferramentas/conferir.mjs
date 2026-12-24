@@ -670,6 +670,137 @@ async function conta(tela, numero) {
   await p.context().close();
 }
 
+/** O campo do contato: dá para ver que ali se digita, e o que está na tela é o que chega ao WhatsApp. */
+async function recado(tela, numero, calma) {
+  const nome = `recado${calma ? ', sem movimento' : ''}, ${tela[0]}px`;
+  const p = await abre(nome, tela, calma ? { reducedMotion: 'reduce' } : {});
+  const contexto = p.context();
+  await contexto.route(/wa\.me/, (r) => r.fulfill({ contentType: 'text/html', body: 'ok' }));
+  // anota o que foi copiado, para onde o link apontava na hora do clique e se a página segurou o clique
+  await p.evaluate(() => {
+    navigator.clipboard.writeText = async (texto) => { window.__copiado = texto; };
+    addEventListener('click', (e) => { window.__indo = e.target.closest?.('a')?.href ?? ''; }, true);
+    addEventListener('click', (e) => { window.__segurou = e.defaultPrevented; });
+  });
+  if (calma) await p.waitForTimeout(700);
+  else await comeca(p);
+  await vai(p, '.contato');
+  if (!calma) await anda(p, 1);
+
+  // com o campo vazio, uma barrinha pisca no início da linha e um exemplo se escreve sozinho,
+  // sem parecer texto da pessoa e sem empurrar o que está embaixo
+  const olha = () => p.evaluate(() => {
+    const letra = document.querySelector('.espelho .risca');
+    const barra = getComputedStyle(document.querySelector('.espelho'), '::before'); // antes do texto: é o início da linha
+    const opaca = +(getComputedStyle(letra).color.match(/[\d.]+/g)[3] ?? 1);
+    return {
+      texto: letra.textContent,
+      opaca,
+      barra: barra.content !== 'none' && parseFloat(barra.width) > 2,
+      pisca: barra.animationName !== 'none' && barra.animationIterationCount === 'infinite',
+      y: Math.round(document.querySelector('.contato .botao').getBoundingClientRect().top + scrollY),
+      previa: document.querySelector('.recado')?.textContent.trim(),
+      ajuda: document.querySelector('.apoio').textContent,
+    };
+  });
+  const vistos = [];
+  for (let i = 0; i < (calma ? 1 : 60); i++) {
+    vistos.push(await olha());
+    if (!calma) await p.evaluate(() => { __teste.estado.semDesenho = true; for (let i = 0; i < 4; i++) __teste.passo(0.05); });
+  }
+  const textos = vistos.map((v) => v.texto);
+  if (calma) {
+    if (!textos[0]) anota('o campo vazio não mostra nenhum exemplo', nome);
+  } else {
+    const passos = textos.slice(1).filter((t, i) => t.length > textos[i].length && t.startsWith(textos[i]) && t.length - textos[i].length < 7);
+    if (passos.length < 8) anota('o exemplo do campo não se escreve sozinho: não dá para ver que ali se digita', nome);
+    if (new Set(textos.filter((t, i) => t && t === textos[i + 1])).size < 2) anota('o campo mostra sempre o mesmo exemplo', nome);
+  }
+  if (vistos.some((v) => v.texto && v.opaca > 0.75)) anota('o exemplo do campo tem a mesma cor de um texto já escrito', nome);
+  if (vistos.some((v) => !v.barra)) anota('o campo vazio não tem a barrinha no início da linha', nome);
+  if (!calma && vistos.some((v) => v.barra && !v.pisca)) anota('a barrinha do campo não pisca', nome);
+  if (new Set(vistos.map((v) => v.y)).size > 1) anota('o exemplo empurra o botão para cima e para baixo', nome);
+
+  // toca em um ponto da tela, como um dedo: o clique pronto da ferramenta rola a página por conta própria
+  const toca = async (seletor, vezes = 1) => {
+    const [x, y] = await p.$eval(seletor, (e) => {
+      const r = () => e.getBoundingClientRect();
+      if (r().top < 72 || r().bottom > innerHeight) e.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return [r().left + r().width / 2, r().top + r().height / 2];
+    });
+    for (let i = 1; i <= vezes; i++) await p.mouse.click(x, y, { clickCount: i });
+  };
+  // apertar o botão tira a pessoa do campo: se a frase de ajuda mudar de altura nessa hora, o botão foge do dedo
+  const parado = async (y) => {
+    for (const f of ['focus', 'blur']) {
+      await p.$eval('#tarefa', (e, f) => e[f](), f);
+      const agora = (await olha()).y;
+      if (Math.abs(agora - y) > 1) anota(`o botão pula ${agora - y}px na hora do toque`, nome);
+    }
+  };
+  await parado(vistos[0].y);
+
+  // botão com o campo vazio: primeiro leva ao campo; se a pessoa insistir, abre o WhatsApp
+  const aperta = async (vezes) => {
+    const nova = contexto.waitForEvent('page', { timeout: 15000 }).catch(() => null);
+    await toca('.contato .botao', vezes);
+    if (await p.evaluate(() => window.__segurou)) {
+      // há lugares que abrem os links por fora da página, como o visualizador de artefatos: lá, segurar o clique não adianta
+      if (await p.evaluate(() => window.__indo.includes('wa.me'))) anota('com o campo vazio, o botão já aponta para o WhatsApp: em alguns lugares ele abre sem a tarefa', nome);
+      return null;
+    }
+    const aba = await nova;
+    await aba?.waitForLoadState();
+    const texto = aba && new URL(aba.url()).searchParams.get('text');
+    await aba?.close();
+    return texto;
+  };
+  let saiu = await aperta(2); // muita gente clica duas vezes em tudo
+  if (saiu !== null) anota(`com o campo vazio, a mensagem sai sem a tarefa: "${saiu}"`, nome);
+  else {
+    if (await p.evaluate(() => document.activeElement.id !== 'tarefa')) anota('com o campo vazio, o botão não leva a pessoa até o campo', nome);
+    const chamado = await olha();
+    if (chamado.texto) anota('a pessoa entra no campo e o exemplo continua lá', nome);
+    if (!chamado.barra) anota('a barrinha some quando a pessoa entra no campo vazio', nome);
+    await parado(vistos[0].y);
+    await p.focus('#tarefa'); // sair e voltar, como quem troca de aba, não pode apagar o aviso
+    if ((await olha()).ajuda !== chamado.ajuda || chamado.ajuda === vistos[0].ajuda) anota('o aviso de que falta escrever some antes de a pessoa escrever', nome);
+    await p.waitForTimeout(700);
+    saiu = await aperta();
+    if (!saiu) anota('quem não quer escrever nada não consegue abrir o WhatsApp', nome);
+    else if (saiu !== chamado.previa) anota(`sem escrever nada, a tela mostra "${chamado.previa}" e o WhatsApp recebe "${saiu}"`, nome);
+  }
+
+  // o que a pessoa escreve aparece na mensagem, na tela e no WhatsApp
+  const tarefa = 'digito nota & boleto, um por um';
+  await toca('#tarefa');
+  await p.keyboard.type(tarefa);
+  if (!calma) await anda(p, 0.4);
+  const campo = await olha();
+  if (campo.texto !== tarefa || campo.opaca < 1 || campo.barra) anota('o texto da pessoa não aparece como escrito no campo', nome);
+  const naTela = await p.evaluate(() => { const e = document.querySelector('.recado'); return e?.offsetHeight ? e.textContent.trim() : ''; });
+  await p.waitForSelector('.escrita.riscada', { timeout: 5000 }).catch(() => anota('a tarefa escrita não é riscada', nome));
+  await parado(campo.y);
+  saiu = await aperta();
+  await parado(campo.y);
+  if (!saiu?.includes(tarefa)) anota(`a mensagem do WhatsApp não leva o que a pessoa escreveu: "${saiu}"`, nome);
+  if (naTela !== saiu) anota(`a tela mostra "${naTela}" e o WhatsApp recebe "${saiu}"`, nome);
+  if (!numero) {
+    // sem número, a pessoa ainda escolhe o contato: a mensagem fica copiada, para não se perder no caminho
+    if ((await p.evaluate(() => window.__copiado)) !== saiu) anota('sem número no WhatsApp, a mensagem não fica copiada', nome);
+  }
+
+  // Enter termina de escrever: o próximo passo é o botão, e no celular o teclado sai da frente dele
+  await p.focus('#tarefa');
+  await p.keyboard.press('Enter');
+  if (await p.evaluate(() => !document.activeElement.matches('.contato .botao'))) anota('depois do Enter, a pessoa não vai para o botão do WhatsApp', nome);
+
+  // leitor de tela: título e campo lidos por palavras, não letra por letra
+  const { nodes } = await (await contexto.newCDPSession(p)).send('Accessibility.getFullAXTree');
+  for (const n of nodes) if (['heading', 'textbox'].includes(n.role?.value) && /(\S ){5}/u.test(n.name?.value ?? '')) anota(`o leitor de tela lê letra por letra: "${n.name.value}"`, nome);
+  await contexto.close();
+}
+
 /** A página inteira precisa ser lida mesmo quando a parte animada não pode rodar. */
 async function parada(nome, tela, opcoes, prepara, espera = 700) {
   const p = await abre(nome, tela, opcoes, prepara);
@@ -680,6 +811,14 @@ async function parada(nome, tela, opcoes, prepara, espera = 700) {
   );
   for (const t of some) anota(`título escondido: "${t}"`, nome);
   await vazias(p, nome);
+  // o campo do contato só aparece onde ele funciona
+  const { campo, ligou } = await p.evaluate(() => ({ campo: document.querySelector('#tarefa').offsetHeight > 0, ligou: document.querySelector('.rodape [data-zap]').search !== '' }));
+  if (ligou && !campo) anota('o campo do contato sumiu', nome);
+  if (campo) {
+    await p.fill('#tarefa', 'digito nota por nota');
+    if (!(await p.$eval('.contato .botao', (a) => decodeURIComponent(a.href).includes('digito nota por nota')))) anota('o campo aparece, mas o que a pessoa escrever nele não vai para o WhatsApp', nome);
+    await p.fill('#tarefa', '');
+  }
   await fim(p, nome, false);
   if (fotos) await p.screenshot({ path: join(fotos, `${nome.replace(/\W+/g, '-')}.png`), fullPage: true });
   await p.context().close();
@@ -708,6 +847,8 @@ if (lido) {
     ...[[390, 844], [1440, 900]].map((t) => [`link direto ${t[0]}px`, () => linkDireto(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`aparelho lento ${t[0]}px`, () => lento(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`conta ${t[0]}px`, () => conta(t, lido.numero)]),
+    ...[[320, 568], [360, 640], [390, 844], [430, 932], [640, 360], [844, 390], [1440, 900]].map((t) => [`recado ${t[0]}px`, () => recado(t, lido.numero)]),
+    ...[[390, 844], [1440, 900]].map((t) => [`recado sem movimento ${t[0]}px`, () => recado(t, lido.numero, true)]),
     ...[[390, 844], [820, 1180], [844, 390], [1024, 768], [1440, 900]].map((t) => [`rosto ${t[0]}px`, () => rosto(t)]),
     ...[[[390, 844], 3], [[844, 390], 3], [[1440, 900], 1]].map(([t, pontos]) => [`contorno ${t[0]}px`, () => contorno(t, pontos)]),
     ...[[390, 844], [1440, 900]].flatMap((t) => [

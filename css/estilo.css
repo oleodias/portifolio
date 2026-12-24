@@ -285,11 +285,29 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 .escrita textarea, .espelho { display: block; width: 100%; font: inherit; padding: 6px 0 12px; margin: 0; border: 0; white-space: pre-wrap; overflow-wrap: anywhere; letter-spacing: 0; }
 .escrita textarea { position: relative; resize: none; overflow: hidden; background: none; color: transparent; caret-color: var(--preto); border-bottom: 4px solid var(--preto); border-radius: 0; outline-offset: 8px; }
 .escrita textarea::placeholder { color: #5e1f00; opacity: 1; }
-.escrita textarea:focus-visible { outline: 0; border-bottom-color: var(--creme); }
+.escrita textarea:focus-visible { outline: 0; }
+.escrita textarea:is(:hover, :focus) { box-shadow: 0 4px 0 var(--preto); } /* a linha engrossa: é aqui que se escreve */
 .espelho { position: absolute; inset: 0 0 auto; }
+/* vazia, a linha tem uma barrinha piscando no início e um exemplo mais claro, que sai quando a pessoa entra no campo */
+.vazia textarea { caret-color: transparent; }
+.vazia textarea::placeholder { color: transparent; }
+.vazia .espelho { color: rgb(5 5 5 / .5); white-space: nowrap; }
+.vazia .espelho::before { content: ''; display: inline-block; width: max(4px, .07em); height: .9em; margin-right: .08em; vertical-align: -.12em; background: var(--preto); }
+.anima .vazia .espelho::before { animation: pisca 1.1s steps(1) infinite; }
+@keyframes pisca { 55% { opacity: 0; } }
+@media (forced-colors: active) { .vazia textarea { caret-color: auto; } } /* alto contraste: a barrinha não aparece, vale a do navegador */
+.anima .cutuca { animation: cutuca .5s ease-in-out 2; }
+@keyframes cutuca { 50% { transform: translateY(-6px); } }
 .escrita .risca { background-size: 0 .1em; transition: none; padding: 0; margin: 0; }
 .escrita.riscada .risca { background-size: 100% .1em; transition: background-size .8s var(--puxa); }
-.apoio { font-size: 18px; margin-bottom: 22px; }
+.conversa[hidden] + .acoes { margin-top: clamp(20px, 4vh, 40px); }
+.conversa { container-type: inline-size; }
+.apoio { font-size: 18px; margin-bottom: 12px; }
+@container (max-width: 319px) { .apoio { min-height: 3em; } } /* tela muito estreita: guarda duas linhas, para o botão não pular quando a frase muda */
+.recado { position: relative; max-width: 35em; margin-bottom: 26px; padding: 13px 18px 14px; background: var(--creme); font-size: 17px; line-height: 1.5; }
+.recado::after { content: ''; position: absolute; right: 0; top: 100%; width: 16px; height: 12px; background: inherit; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.recado b { font-weight: 600; box-shadow: inset 0 -2px 0 var(--laranja); }
+.recado b:empty { display: inline-block; width: 7em; height: 1em; vertical-align: -.1em; }
 .contato .botao { background: var(--preto); color: var(--creme); }
 .contato .botao::before { background: var(--brasa); }
 

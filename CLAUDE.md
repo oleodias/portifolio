@@ -15,6 +15,7 @@ Não desfazer sem ele pedir.
 - **Projetos:** Divine Chocolates em destaque, depois Site da Ciamed e News Explorer. Outro projeto só entra quando ele pedir. Sem palco em 3D.
 - **Serviços, nesta ordem:** automações, sistemas internos, sites.
 - **WhatsApp é o botão principal.** O LinkedIn é a segunda opção.
+- **O campo do contato mostra que ali se digita:** uma barrinha pisca no início da linha e um exemplo se escreve ao lado. O que a pessoa vê na tela é o que chega ao WhatsApp.
 - **O risco é a assinatura do site:** o que era manual aparece riscado e, embaixo, como fica.
 - **Rodapé:** "Leonardo Dias" de uma margem à outra, com os links e só informação verdadeira.
 - **Sem jeito de modelo pronto:** nada de frase de efeito, etiqueta em maiúsculas em cima dos títulos ou numeração 01, 02, 03.
@@ -37,6 +38,7 @@ A classe do `<html>` diz em que estado a página está:
 - **Duas nitidezes** (`js/palco.js`): `estado.dpr` é a da tela e acompanha o aparelho, porque nela sai o contorno da silhueta; `estado.nitidez` é a das cenas pesadas e do céu.
 - **Aparelho fraco:** `js/ritmo.js` baixa a `estado.nitidez` antes de desligar as cenas.
 - **Folha clara entra riscada** (`js/folha.js`): os riscos ficam no fim da parte anterior, embaixo do último texto e nunca por cima do rosto.
+- **Campo do contato** (`js/tarefa.js`): a prévia e o botão usam a mesma `mensagem()`, de `js/zap.js`. O campo nasce escondido e aparece quando esse arquivo liga, porque é ele que leva o texto. As frases de ajuda cabem em uma linha: se a altura mudar, o botão foge do dedo. Com o campo vazio, o botão aponta para o próprio campo, porque há lugares que abrem o link mesmo quando a página segura o clique.
 - **`window.__teste`** só existe em `127.0.0.1`. A conferência usa para andar o tempo.
 - **Mudou a silhueta?** Rode `node ferramentas/imagens.mjs`.
 

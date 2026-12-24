@@ -4,6 +4,7 @@ import { $$ } from './util.js';
 /** Com 55 e DDD, por exemplo '55 51 99999-9999'. Enquanto estiver vazio, o WhatsApp abre e a pessoa escolhe o contato. */
 const NUMERO = '';
 
+export const temNumero = !!NUMERO;
 export const linkZap = (texto) => `https://wa.me/${NUMERO.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
 
 export const mensagem = (tarefa) =>

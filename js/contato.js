@@ -1,90 +1,10 @@
-// Contato: amanheceu. A pessoa escreve o que faz à mão, ele olha para o texto,
-// a tarefa é riscada e a mensagem já sai pronta.
+// Contato: amanheceu. A pessoa escreve o que faz à mão (js/tarefa.js), ele olha para o texto
+// e concorda com a cabeça quando a tarefa é riscada.
 import { CEUS } from './ceu.js';
 import { Olhar } from './olhar.js';
-import { $, $$, amortece, faixa, prende, suave, umaColuna } from './util.js';
-import { linkZap, mensagem } from './zap.js';
+import { $, amortece, faixa, prende, suave, umaColuna } from './util.js';
 
 const SOL = [1, 0.86, 0.58];
-
-/** O campo, o risco e o link: funciona também sem animação. */
-export class Tarefa {
-  constructor() {
-    this.campo = $('#tarefa');
-    this.caixa = $('.escrita');
-    this.espelho = $('.espelho .risca');
-    this.links = $$('[data-zap="tarefa"]'); // o botão do contato e o link do rodapé
-    this.apoio = $('.apoio');
-    this.convite = this.apoio.textContent;
-    for (const a of this.links) {
-      a.target = '_blank';
-      a.rel = 'noopener';
-    }
-    this.escreveu = -99; // momento da última tecla, para o olhar
-    this.riscou = -99;
-    this.agora = 0;
-    this.campo.addEventListener('input', () => this.muda());
-    this.campo.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      this.risca();
-    });
-    document.addEventListener('tarefa', (e) => {
-      this.campo.value = e.detail;
-      this.muda(900);
-    });
-    addEventListener('resize', () => this.ajusta());
-    document.fonts.ready.then(() => this.ajusta());
-    this.muda();
-  }
-
-  get texto() {
-    return this.campo.value.replace(/\s+/g, ' ').trim();
-  }
-
-  ajusta() {
-    this.campo.style.height = 'auto';
-    this.campo.style.height = `${this.campo.scrollHeight}px`;
-  }
-
-  muda(espera = 1100) {
-    if (this.campo.value.includes('\n')) this.campo.value = this.campo.value.replace(/\n+/g, ' ');
-    this.espelho.textContent = this.campo.value;
-    this.caixa.classList.remove('riscada');
-    this.apoio.textContent = this.convite;
-    for (const a of this.links) a.href = linkZap(mensagem(this.texto.replace(/[.!?]+$/, '')));
-    this.escreveu = this.agora;
-    this.ajusta();
-    clearTimeout(this.relogio);
-    if (this.texto.length > 3) this.relogio = setTimeout(() => this.risca(), espera);
-  }
-
-  risca() {
-    clearTimeout(this.relogio);
-    // vindo da conta das horas, espera a página chegar aqui para riscar
-    const r = this.caixa.getBoundingClientRect();
-    if (r.top > innerHeight * 0.9 || r.bottom < 0) {
-      if (this.texto.length > 3) this.relogio = setTimeout(() => this.risca(), 350);
-      return;
-    }
-    if (this.texto.length < 4 || this.caixa.classList.contains('riscada')) return;
-    this.caixa.classList.add('riscada');
-    this.riscou = this.agora;
-    this.apoio.textContent = 'Deixa comigo. A mensagem já está pronta no botão.';
-  }
-
-  /** Onde está a última letra, em px da tela. */
-  ponta() {
-    const no = this.espelho.firstChild;
-    const caixa = this.campo.getBoundingClientRect();
-    if (!no || !no.length) return [caixa.left + 20, caixa.top + caixa.height / 2];
-    const regua = document.createRange();
-    regua.setStart(no, no.length - 1);
-    regua.setEnd(no, no.length);
-    const r = regua.getBoundingClientRect();
-    return [r.right, r.top + r.height / 2];
-  }
-}
 
 export class Contato {
   constructor(ceu, tarefa) {
@@ -128,6 +48,7 @@ export class Contato {
     const mouse = e.mouse;
     if (e.tempo - tarefa.escreveu < 2.6) olhar.mira(tarefa.ponta(), lugar);
     else if (mouse.ativo) olhar.mira([mouse.x, mouse.y], lugar);
+    else if (tarefa.escrevendo) olhar.mira(tarefa.ponta(), lugar);
     else olhar.distrai(e.tempo);
     // concorda com a cabeça quando a tarefa é riscada
     const sim = e.tempo - tarefa.riscou - 0.15;

@@ -1,7 +1,7 @@
 // Liga tudo: tamanho da tela, mouse, rolagem e qual cena desenhar em cada momento.
 import { Capa } from './capa.js';
 import { Conta } from './conta.js';
-import { Contato, Tarefa } from './contato.js';
+import { Contato } from './contato.js';
 import { Ceu } from './ceu.js';
 import { iniciaPalco } from './palco.js';
 import { Papeis } from './papeis.js';
@@ -10,6 +10,7 @@ import { Esteira } from './esteira.js';
 import { Folha } from './folha.js';
 import { Rodape } from './rodape.js';
 import { Fluxo, Lampada, Quadro, RaioX } from './servicos.js';
+import { Exemplos, Tarefa } from './tarefa.js';
 import { entradas, marcaEntradas, riscos } from './texto.js';
 import { Topo } from './topo.js';
 import { $, $$, prende, umaColuna } from './util.js';
@@ -63,7 +64,7 @@ async function comeca() {
   const vale = new Vale(gl);
   const contato = new Contato(ceu, tarefa);
   const linhaLuz = $('.linha-luz');
-  const partes = [new Fluxo(), new Quadro(), new RaioX(), new Conta(), new Titulo(), new Divine(), new Previa(), new Esteira(), new Rodape(), ...$$('.servicos, .projetos').map((s) => new Lampada(s))];
+  const partes = [new Fluxo(), new Quadro(), new RaioX(), new Conta(), new Titulo(), new Divine(), new Previa(), new Esteira(), new Exemplos(tarefa), new Rodape(), ...$$('.servicos, .projetos').map((s) => new Lampada(s))];
   partes.push(new Folha($('.conta'), $('.servicos'), '.servico > *'), new Folha($('.rodape'), $('.contato'), '.contato-texto > *', () => contato.peito));
   riscos('.servico .antes');
   entradas();
