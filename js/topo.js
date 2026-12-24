@@ -11,8 +11,9 @@ const PARTES = [
   ['.projetos', 'claro', 'brasa', 27.4, 'rodando sozinho'],
   ['.sobre', 'claro', 'brasa', 29.4, 'quase de manhã'],
   ['.contato', 'escuro', 'manha', 30.4, 'bom dia'],
+  ['.rodape', 'escuro', 'papel', 31.6, 'novo expediente'],
 ];
-const FIM = 30.9;
+const FIM = 32.01; // 8 horas
 
 export class Topo {
   constructor() {
@@ -25,7 +26,7 @@ export class Topo {
   }
 
   mede() {
-    for (const p of this.partes) p.y = p.el.getBoundingClientRect().top + scrollY;
+    for (const p of this.partes) p.y = p.el.getBoundingClientRect().top + scrollY - (p.el.dataset.riscos || 0); // a folha clara começa nos riscos dela
     this.maximo = document.documentElement.scrollHeight - innerHeight;
   }
 
@@ -56,7 +57,7 @@ export class Topo {
     if (this.parte !== i) {
       this.parte = i;
       this.momento.textContent = p.momento;
-      const id = p.el.id === 'conta' ? 'servicos' : p.el.id;
+      const id = { conta: 'servicos', rodape: 'contato' }[p.el.id] ?? p.el.id;
       for (const a of this.menu) {
         if (a.hash === `#${id}`) a.setAttribute('aria-current', 'true');
         else a.removeAttribute('aria-current');

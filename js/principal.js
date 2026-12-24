@@ -7,6 +7,8 @@ import { iniciaPalco } from './palco.js';
 import { Papeis } from './papeis.js';
 import { Divine, Previa, Titulo } from './projetos.js';
 import { Esteira } from './esteira.js';
+import { Folha } from './folha.js';
+import { Rodape } from './rodape.js';
 import { Fluxo, Lampada, Quadro, RaioX } from './servicos.js';
 import { entradas, marcaEntradas, riscos } from './texto.js';
 import { Topo } from './topo.js';
@@ -61,7 +63,8 @@ async function comeca() {
   const vale = new Vale(gl);
   const contato = new Contato(ceu, tarefa);
   const linhaLuz = $('.linha-luz');
-  const partes = [new Fluxo(), new Quadro(), new RaioX(), new Conta(), new Titulo(), new Divine(), new Previa(), new Esteira(), ...$$('.servicos, .projetos').map((s) => new Lampada(s))];
+  const partes = [new Fluxo(), new Quadro(), new RaioX(), new Conta(), new Titulo(), new Divine(), new Previa(), new Esteira(), new Rodape(), ...$$('.servicos, .projetos').map((s) => new Lampada(s))];
+  partes.push(new Folha($('.conta'), $('.servicos'), '.servico > *'), new Folha($('.rodape'), $('.contato'), '.contato-texto > *', () => contato.peito));
   riscos('.servico .antes');
   entradas();
   mouse();
@@ -154,6 +157,7 @@ function semMovimento() {
 }
 
 botoesZap();
+$('.ano').textContent = new Date().getFullYear();
 const tarefa = new Tarefa();
 // os links da página deslizam, mas quem chega por um link direto (…/#contato) já para no lugar
 addEventListener('load', () => setTimeout(() => raiz.classList.add('desliza'), 300));

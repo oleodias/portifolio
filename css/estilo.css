@@ -38,9 +38,9 @@ a { color: inherit; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #palco { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: none; pointer-events: none; }
 .vivo #palco { display: block; }
-main { position: relative; z-index: 1; }
+main, .rodape { position: relative; z-index: 1; }
 
-.botao { display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; background: var(--creme); color: var(--preto); font-weight: 500; text-decoration: none; position: relative; overflow: hidden; isolation: isolate; transition: color .35s; }
+.botao { display: inline-flex; align-items: center; min-height: 52px; padding: 8px 24px; background: var(--creme); color: var(--preto); font-weight: 500; text-decoration: none; position: relative; overflow: hidden; isolation: isolate; transition: color .35s; }
 .botao::before { content: ''; position: absolute; inset: 0; background: var(--laranja); z-index: -1; transform: translateX(-101%); transition: transform .5s var(--puxa); }
 .botao.escuro { background: var(--preto); color: var(--creme); }
 .botao.escuro::before { background: var(--fogo); }
@@ -51,10 +51,19 @@ main { position: relative; z-index: 1; }
   .elo:hover { text-decoration-thickness: 2px; text-underline-offset: 8px; }
 }
 
+/* Setas: para fora do site e de volta ao topo */
+.fora::after, .elo[target]::after, .sobe::after { content: ''; display: inline-block; width: .56em; height: .56em; margin-left: .3em; background: currentColor; -webkit-mask: var(--seta) center / contain no-repeat; mask: var(--seta) center / contain no-repeat; }
+.fora, .elo[target] { --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.4 10.6 10.4 1.6M3 1.6h7.4V9' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3C/svg%3E"); }
+.sobe { --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 11.4V1.4M1.4 6 6 1.4 10.6 6' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3C/svg%3E"); }
+
 /* O gesto do site: o que era feito à mão é riscado. */
 .risca { text-decoration: none; background: linear-gradient(var(--risca), var(--risca)) 0 56% / 100% .11em no-repeat; box-decoration-break: slice; padding: 0 .12em; margin: 0 -.12em; }
 .anima .risca { background-size: 0 .11em; transition: background-size .9s var(--puxa); }
 .anima .riscado .risca, .anima .risca.riscado { background-size: 100% .11em; }
+/* e toda folha clara entra riscada: js/folha.js põe os riscos no fim da parte anterior, dá a altura e engrossa cada um */
+.riscos { position: absolute; inset: auto 0 -1px; display: none; grid-auto-rows: minmax(0, 1fr); pointer-events: none; }
+.anima .riscos { display: grid; }
+.riscos i { margin-top: -1px; background: var(--creme); transform: scale(0); transform-origin: 0 100%; will-change: transform; }
 
 /* Topo */
 .topo { position: fixed; inset: 0 0 auto; z-index: 20; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: 0 var(--margem); height: 72px; font-size: 17px; color: var(--creme); transition: color .5s; }
@@ -66,11 +75,15 @@ main { position: relative; z-index: 1; }
 .topo[data-fundo='manha'] { --fundo-topo: #dd5511; }
 .topo[data-tom='escuro'] { color: var(--preto); }
 .topo a { text-decoration: none; padding: 12px 0; }
-.nome { font-weight: 600; justify-self: start; }
-.topo nav { display: flex; gap: 32px; justify-self: end; }
+.nome { font-weight: 600; justify-self: start; white-space: nowrap; }
+.topo nav { display: flex; align-items: center; gap: 32px; justify-self: end; }
 .topo nav a { position: relative; }
 .topo nav a::after { content: ''; position: absolute; left: 0; right: 0; bottom: 9px; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .45s var(--puxa); }
 .topo nav a:hover::after, .topo nav a[aria-current]::after { transform: none; transform-origin: left; }
+.topo .chama { padding: 7px 16px 8px; background: var(--preto); color: var(--creme); transition: background-color .5s, color .5s; }
+.topo[data-tom='claro'] .chama { background: var(--creme); color: var(--preto); }
+.topo .chama::after { content: none; }
+@media (hover: hover) { .topo .chama:hover { background: var(--brasa); transition-duration: .2s; } .topo[data-tom='claro'] .chama:hover { background: var(--laranja); } }
 .relogio { display: flex; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hora { font-weight: 600; }
 .momento { opacity: .78; }
@@ -262,7 +275,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 
 /* Contato, já de manhã */
 .servicos, .conta, .projetos, .sobre, .contato { scroll-margin-top: -72px; } /* cada parte começa na borda da tela; a folga de 72px fica só para campos e links */
-.contato { position: relative; min-height: 118vh; color: var(--preto); --risca: var(--preto); overflow: hidden; display: grid; grid-template-rows: 1fr auto; color-scheme: light; }
+.contato { position: relative; min-height: 118vh; color: var(--preto); --risca: var(--preto); overflow: hidden; display: grid; color-scheme: light; }
 .ceu-parado.manha { background: radial-gradient(125% 118% at 22% 96%, #ffdca6 2%, #ffb765 24%, #ff8a2b 47%, #f45f0c 72%, #d23f05 98%, #9c2503 128%); }
 .figura-manha { width: min(98vw, 164vh); }
 .contato-texto { position: relative; margin-left: 48vw; padding: 20vh var(--margem) 10vh 0; align-self: center; }
@@ -279,8 +292,20 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 .apoio { font-size: 18px; margin-bottom: 22px; }
 .contato .botao { background: var(--preto); color: var(--creme); }
 .contato .botao::before { background: var(--brasa); }
-.contato footer { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 32px; padding: 20px var(--margem) 26px; font-size: 15px; color: var(--creme); }
-.contato footer p + p { color: var(--preto); }
+
+/* Rodapé: o dia clareou e o nome fecha a página. O creme não é 100% opaco de propósito: sem aceleração de vídeo, o navegador corta a cena que está atrás de uma folha opaca */
+.rodape { --colunas: calc(48vw - var(--margem)) 26vw minmax(0, 1fr); container-type: inline-size; display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; padding: max(112px, 14vh) var(--margem) clamp(22px, 3vw, 46px); background: rgb(255 241 223 / .998); color: var(--preto); color-scheme: light; }
+.rodape :focus-visible { outline-color: var(--preto); }
+.rodape-colunas, .rodape-linha { display: grid; grid-template-columns: var(--colunas); }
+.rodape-colunas p { margin-bottom: 14px; font-size: 16px; color: #5b4636; }
+.rodape-colunas a { display: inline-block; font-size: clamp(24px, 2.1vw, 38px); font-weight: 500; line-height: 1.4; letter-spacing: -.01em; white-space: nowrap; text-decoration: none; background: linear-gradient(currentColor, currentColor) 100% 92% / 0 2px no-repeat; transition: background-size .45s var(--puxa); }
+.volta { margin-top: clamp(14px, 2.4vh, 28px); }
+@media (hover: hover) { .rodape-colunas a:hover { background-position: 0 92%; background-size: 100% 2px; } }
+.rodape-linha { margin-top: auto; padding: 72px 0 14px; border-bottom: 1px solid #cdb698; font-size: 16px; color: #5b4636; }
+/* a letra tem 0.735 de altura e o nome, 3.631 de largura: assim ele vai de uma margem à outra em qualquer tela */
+.nome-grande { margin: 0 calc(-1 * var(--margem)); padding: .15em var(--margem) .012em; text-indent: -.04em; overflow: hidden; overflow: clip; font: 400 calc((100vw - 2 * var(--margem)) / 3.631)/.735 var(--titulo); font-size: calc(100cqw / 3.631); white-space: nowrap; }
+.nome-grande > span { display: inline-block; text-indent: 0; }
+.nome-grande .letra { transform-origin: 50% 100%; }
 
 /* A luz do mouse nas partes escuras */
 .lampada { position: absolute; left: -620px; top: -620px; width: 1240px; height: 1240px; background: radial-gradient(closest-side, rgb(255 96 10 / .17), rgb(190 40 0 / .08) 45%, transparent); pointer-events: none; will-change: transform; }
@@ -359,9 +384,15 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .contato-texto { margin: 0; padding: 88px 20px calc(77vw + 30px); align-self: start; } /* a cabeça da silhueta começa a 77vw do fim */
   .contato h2 { font-size: min(17.5vw, 118px); }
   .escrita { font-size: min(11.5vw, 76px); }
-  .contato footer { display: block; position: absolute; right: 0; bottom: 0; padding: 20px 20px 24px; }
-  .contato footer p { max-width: 50vw; margin-left: auto; text-align: right; color: var(--preto); }
-  .contato footer p + p { margin-top: 4px; }
+  .rodape { padding: 96px 20px 22px; }
+  .rodape-colunas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 20px; }
+  .rodape-colunas nav { grid-row: span 2; }
+  .rodape-colunas p { margin-bottom: 6px; }
+  .rodape-colunas a { font-size: min(24px, 6vw); padding: max(5px, calc((44px - 1.4em) / 2)) 0; }
+  .rodape-linha { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-top: 56px; }
+  .nome-grande { font-size: calc((100vw - 40px) / 2.3195); font-size: calc(100cqw / 2.3195); }
+  .nome-grande > span { display: block; margin-left: -.04em; }
+  .nome-grande > span + span { margin: .08em -.015em 0 0; text-align: right; }
 }
 
 @media (max-width: 380px) { .momento { display: none; } }
@@ -405,6 +436,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 }
 
 /* Sem movimento: tudo parado, na ordem da leitura */
+.calmo .topo { position: absolute; } /* sem movimento o topo fica no começo da página: preso na tela, ele sumia nas partes escuras */
 .calmo .papelada { margin-top: 0; }
 .calmo .capa, .calmo .papelada, .calmo .divine { height: auto; }
 .calmo .quadro:empty { display: none; }

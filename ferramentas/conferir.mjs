@@ -20,8 +20,8 @@ const fotos = process.argv.find((a) => a.startsWith('--fotos='))?.slice(8);
 if (fotos) mkdirSync(fotos, { recursive: true });
 const so = process.argv.find((a) => a.startsWith('--so='))?.slice(5) ?? '';
 
-const TELAS = [[360, 640], [390, 844], [820, 1180], [667, 340], [844, 390], [1024, 768], [1280, 720], [1440, 900]]; // celular, tablet, celular deitado, notebook e computador
-const PARTES = ['.capa', '.papelada', '.servicos', '.conta', '.projetos', '.sobre', '.contato'];
+const TELAS = [[320, 568], [360, 640], [390, 844], [820, 1180], [667, 340], [844, 390], [1024, 768], [1280, 720], [1440, 900]]; // celular, tablet, celular deitado, notebook e computador
+const PARTES = ['.capa', '.papelada', '.servicos', '.conta', '.projetos', '.sobre', '.contato', '.rodape'];
 
 const problemas = new Map();
 const anota = (texto, onde = '') => {
@@ -160,6 +160,8 @@ const anda = async (p, segundos) => {
     __teste.estado.semDesenho = false;
   }, Math.round(segundos / 0.05));
 };
+/** O que ainda está entrando na tela termina na hora: sem isso, a prova pula os textos que não apareceram. */
+const assenta = (p) => p.evaluate(() => document.getAnimations().forEach((a) => a instanceof CSSTransition && a.finish()));
 const foto = async (p, nome) => fotos && p.screenshot({ path: join(fotos, `${nome}.png`) });
 
 /** O que passa da borda da tela sem ninguém cortar, e a rolagem lateral. */
@@ -168,7 +170,7 @@ const sobras = (p) =>
     const largura = document.documentElement.clientWidth;
     const saida = [];
     if (document.documentElement.scrollWidth > largura + 1) saida.push(`rolagem lateral de ${document.documentElement.scrollWidth - largura}px`);
-    for (const e of document.querySelectorAll('header *, main *')) {
+    for (const e of document.querySelectorAll('header *, main *, footer *')) {
       const r = e.getBoundingClientRect();
       if (!r.width || (r.right <= largura + 1 && r.left >= -1)) continue;
       let pai = e.parentElement;
@@ -194,13 +196,17 @@ const leitura = (p, naTela = false) =>
     const curto = (e) => `"${e.textContent.trim().slice(0, 30)}"`;
     const saida = new Set();
     const caixas = [];
-    for (const e of document.querySelectorAll('main :is(h1, h2, h3, p, li, label, figcaption, .botao, .elo)')) {
+    for (const e of document.querySelectorAll(':is(main, footer) :is(h1, h2, h3, p, li, label, figcaption, .botao, .elo)')) {
       if (e.closest('[aria-hidden="true"], .previa, .esteira') || getComputedStyle(e).clipPath === 'inset(50%)' || some(e)) continue;
       const regua = document.createRange();
       regua.selectNodeContents(e);
       const r = (e.querySelector('.palavra') ? e : regua).getBoundingClientRect(); // letras entrando já saem recortadas pela palavra
       if (r.width < 4 || r.height < 4 || (naTela && (r.bottom < topo || r.top > innerHeight))) continue;
       caixas.push({ e, x0: r.left, x1: r.right, y0: r.top + 4, y1: r.bottom - 4 });
+      if (e.matches('.botao')) {
+        const q = e.getBoundingClientRect();
+        if (Math.min(r.top - q.top, q.bottom - r.bottom) < 5) saida.add(`texto espremido no botão: ${curto(e)}`);
+      }
       // cortado: passa da borda de uma caixa que não rola
       for (let c = e.parentElement; c && c !== document.body; c = c.parentElement) {
         if (getComputedStyle(c).overflowY === 'visible') continue;
@@ -249,7 +255,7 @@ async function vazias(p, nome, passo) {
       const solta = document.head.appendChild(document.createElement('style'));
       solta.textContent = '* { pointer-events: auto !important; }';
       const topo = document.querySelector('.topo').getBoundingClientRect().bottom;
-      const algo = [...document.querySelectorAll('main :is(h1, h2, h3, p, label, img, .botao)')].some((e) => {
+      const algo = [...document.querySelectorAll(':is(main, footer) :is(h1, h2, h3, p, li, label, img, .botao)')].some((e) => {
         const r = e.getBoundingClientRect();
         const [y0, y1] = [Math.max(r.top, topo), Math.min(r.bottom, innerHeight)];
         if (r.width < 4 || y1 - y0 < 12 || some(e)) return false;
@@ -261,7 +267,94 @@ async function vazias(p, nome, passo) {
       return !algo;
     });
     if (nada) anota(`tela sem nada para ler, ${t} telas abaixo do começo`, nome);
+    // passou da capa: ou o topo ficou para trás, ou tem um fundo que separa o menu do que está embaixo
+    const solto = await p.evaluate(() => {
+      const topo = document.querySelector('.topo');
+      return document.querySelector('.capa').getBoundingClientRect().bottom < 0 && topo.getBoundingClientRect().bottom > 0 && !topo.dataset.fundo;
+    });
+    if (solto) anota('o topo passa sem fundo por cima do texto e o menu some nas partes escuras', nome);
   }
+}
+
+/** O fim da página: o nome inteiro, de uma margem à outra, e os links do rodapé prontos para usar. */
+async function fim(p, nome, animada) {
+  await p.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  if (animada) await anda(p, 4);
+  const achou = await p.evaluate((animada) => {
+    const saida = [];
+    const linha = document.querySelector('.rodape-linha').getBoundingClientRect(); // vai de margem a margem
+    const lapis = document.createElement('canvas').getContext('2d');
+    const palavras = [...document.querySelectorAll('.nome-grande > span')].map((e) => {
+      const regua = document.createRange();
+      regua.selectNodeContents(e);
+      const r = regua.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      const k = parseFloat(s.fontSize) / 200; // em letra gigante o navegador arredonda: mede em 200px e amplia
+      lapis.font = `${s.fontWeight} 200px ${s.fontFamily}`;
+      const [primeira, ultima, toda] = [e.textContent[0], e.textContent.at(-1), e.textContent].map((c) => lapis.measureText(c));
+      const base = r.top + toda.fontBoundingBoxAscent * k; // onde a letra pisa
+      return { x0: r.left - primeira.actualBoundingBoxLeft * k, x1: r.right - (ultima.width - ultima.actualBoundingBoxRight) * k, y0: base - toda.actualBoundingBoxAscent * k, y1: base };
+    });
+    const px = (v) => `${Math.round(v)}px`;
+    const [x0, x1] = [Math.min(...palavras.map((q) => q.x0)), Math.max(...palavras.map((q) => q.x1))];
+    const [y0, y1] = [Math.min(...palavras.map((q) => q.y0)), Math.max(...palavras.map((q) => q.y1))];
+    if (document.querySelector('.nome-grande').textContent.trim().replace(/\s+/g, ' ') !== 'Leonardo Dias') saida.push('o nome grande devia ser "Leonardo Dias"');
+    if (Math.abs(x0 - linha.left) > 2.5) saida.push(`o nome grande começa a ${px(x0 - linha.left)} da margem`);
+    if (Math.abs(x1 - linha.right) > 2.5) saida.push(`o nome grande termina a ${px(x1 - linha.right)} da margem`);
+    if (y1 > innerHeight) saida.push(`o nome grande passa ${px(y1 - innerHeight)} do fim da página`);
+    if (y0 < linha.bottom + 6) saida.push(`o nome grande encosta na linha de cima (folga de ${px(y0 - linha.bottom)})`);
+    palavras.slice(1).forEach((q, i) => {
+      const antes = palavras[i];
+      if (q.y0 < antes.y1 && q.x0 - antes.x1 < 6) saida.push('as duas palavras do nome se encostam');
+    });
+    for (const a of document.querySelectorAll('.rodape a[target="_blank"]')) if (!a.rel.includes('noopener')) saida.push(`falta rel="noopener" em "${a.textContent.trim()}"`);
+    if (!document.querySelector('.rodape a[href*="linkedin.com/in/"][target="_blank"]')) saida.push('falta o LinkedIn no rodapé');
+    if (!document.querySelector('.rodape a[href^="https://wa.me/"]')) saida.push('falta o WhatsApp no rodapé');
+    if (animada) {
+      const relogio = document.querySelector('.relogio').textContent;
+      if (!relogio.startsWith('08:00')) saida.push(`no fim da página o relógio devia marcar 08:00 e marca "${relogio}"`);
+      const topo = document.querySelector('.topo');
+      if (topo.dataset.tom !== 'escuro' || topo.dataset.fundo !== 'papel') saida.push('o topo não se ajusta à folha clara do rodapé');
+    }
+    return saida;
+  }, animada);
+  for (const a of achou) anota(a, nome);
+}
+
+/** A folha clara do rodapé sobe por cima do contato: o rosto não pode sair riscado e a cena tem de continuar inteira. */
+async function passagem(p, nome) {
+  const { riscado, x, y, alto, cena } = await p.evaluate(() => {
+    const { contato, passo } = __teste;
+    passo(0.001);
+    const palco = document.querySelector('#palco');
+    const gl = palco.getContext('webgl2');
+    const { base, peso, n, pontos } = contato.ceu.malha;
+    let queixo = 0; // o ponto mais baixo do queixo, na tela
+    for (let i = 0; i < n; i++) if (peso[i] > 0.999 && base[i * 2] > 520 && base[i * 2 + 1] < 640) queixo = Math.max(queixo, contato.lugar.y + pontos[i * 2 + 1] * contato.lugar.escala);
+    const riscos = [...document.querySelectorAll('.contato .riscos i')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 1);
+    const primeiro = Math.min(document.querySelector('.rodape').getBoundingClientRect().top, ...riscos.map((r) => r.top));
+    // uma coluna de pontos na beirada direita, onde não tem texto: como a cena foi desenhada...
+    const k = palco.height / innerHeight;
+    const [x, y] = [innerWidth - 4, 110];
+    const alto = Math.max(0, Math.floor(Math.min(primeiro, innerHeight) - 8 - y));
+    const cor = new Uint8Array(4 * palco.height);
+    gl.readPixels(Math.round(x * k), 0, 1, palco.height, gl.RGBA, gl.UNSIGNED_BYTE, cor);
+    const cena = Array.from({ length: alto }, (_, i) => { const l = (palco.height - 1 - Math.round((y + i) * k)) * 4; return [cor[l], cor[l + 1], cor[l + 2]]; });
+    return { riscado: Math.round(queixo - primeiro), x, y, alto, cena };
+  });
+  if (riscado > 0) anota(`os riscos da folha clara passam ${riscado}px por cima do rosto`, nome);
+  if (alto < 20) return;
+  // ...e como ela chegou à tela. Foto da tela inteira: a recortada não mostra o corte
+  const png = (await p.screenshot()).toString('base64');
+  const errados = await p.evaluate(async ({ png, x, y, cena }) => {
+    const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const k = i.width / innerWidth;
+    const g = Object.assign(document.createElement('canvas'), { width: 1, height: i.height }).getContext('2d');
+    g.drawImage(i, -Math.round(x * k), 0);
+    const { data } = g.getImageData(0, 0, 1, i.height);
+    return cena.filter((c, l) => c.some((v, q) => Math.abs(v - data[Math.round((y + l) * k) * 4 + q]) > 70)).length;
+  }, { png, x, y, cena });
+  if (errados > alto * 0.03) anota(`a cena do contato aparece cortada quando o rodapé a cobre (${errados} de ${alto}px)`, nome);
 }
 
 /** Passa pelo site todo, no tamanho pedido. Com placaCai, a placa de vídeo para enquanto a pessoa lê um texto. */
@@ -269,6 +362,7 @@ async function passeio(tela, placaCai) {
   const nome = `${placaCai ? 'placa de vídeo que cai, ' : ''}${tela[0]}px`;
   const p = await abre(nome, tela, {}, placaCai && semAncora);
   await comeca(p);
+  for (const t of await p.$$eval('.topo *', (l) => l.filter((e) => getComputedStyle(e).animationName !== 'none').map((e) => e.textContent.trim()))) anota(`"${t}" se mexe sozinho no topo`, nome);
   if (placaCai) {
     const [parte, telas, texto] = placaCai;
     await vai(p, parte, telas);
@@ -286,9 +380,11 @@ async function passeio(tela, placaCai) {
   }
   for (const parte of PARTES) {
     const alto = await p.$eval(parte, (e) => e.offsetHeight / innerHeight);
-    for (const onde of alto > 1.8 ? [0, 0.45, 0.8] : [0]) {
-      await vai(p, parte, (alto - 1) * onde);
+    // o rodapé é visto também no caminho: o que passa por cima do contato não pode tapar o texto dele
+    for (const onde of parte === '.rodape' ? [-0.7, -0.35, 0] : alto > 1.8 ? [0, 0.45, 0.8] : [0]) {
+      await vai(p, parte, parte === '.rodape' ? onde : (alto - 1) * onde);
       await anda(p, 1.6);
+      await assenta(p);
       const mergulha = parte === '.capa' && onde; // aqui a câmera entra na cabeça e o texto sai da tela de propósito
       for (const s of [...(await sobras(p)), ...(mergulha ? [] : await leitura(p, true))]) anota(s, `${nome}, ${parte}`);
       if (parte === '.contato') {
@@ -301,6 +397,7 @@ async function passeio(tela, placaCai) {
         });
         if (folga < 12) anota(`a silhueta do contato encosta no texto (folga de ${folga}px)`, nome);
       }
+      if (!placaCai && (parte === '.contato' || (parte === '.rodape' && onde))) await passagem(p, `${nome}, ${parte} ${Math.round(onde * 100)}`);
       await foto(p, `${placaCai ? 'placa-que-cai-' : ''}${tela[0]}-${parte.slice(1)}-${Math.round(onde * 100)}`);
     }
   }
@@ -309,6 +406,7 @@ async function passeio(tela, placaCai) {
   for (let i = 0; i <= 10; i++) {
     await vai(p, '.divine', ((altoDivine - 1) * i) / 10);
     await anda(p, 0.8);
+    await assenta(p);
     for (const s of await leitura(p, true)) anota(s, `${nome}, .divine`);
   }
   // de volta a cada imagem: as que carregam ao chegar perto já chegaram
@@ -321,6 +419,8 @@ async function passeio(tela, placaCai) {
   await p.waitForTimeout(500);
   for (const i of await p.$$eval('main img', (l) => l.filter((e) => e.offsetWidth && e.hasAttribute('src') && !e.naturalWidth).map((e) => e.getAttribute('src')))) anota(`imagem quebrada: ${i}`, nome);
   for (const i of await p.$$eval('main img', (l) => l.filter((e) => !e.hasAttribute('alt')).map((e) => e.getAttribute('src')))) anota(`imagem sem texto alternativo: ${i}`, nome);
+  await fim(p, nome, true);
+  await foto(p, `${placaCai ? 'placa-que-cai-' : ''}${tela[0]}-fim`);
   if (tela[0] <= 500) {
     const pequenos = await p.$$eval('a, button, input, textarea', (l) =>
       l.filter((e) => e.offsetWidth && !e.matches('.pula, .ficha a')).map((e) => ({ t: (e.textContent || e.id).trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height) })).filter((e) => e.h < 44),
@@ -474,6 +574,11 @@ async function menu() {
     if (Math.abs(topo) > 2) anota(`o menu para a ${topo}px do começo de #${alvo}`, 'menu');
     if (marcado !== alvo) anota(`o menu marca "${marcado}" quando a pessoa está em #${alvo}`, 'menu');
   }
+  // do rodapé, de volta ao começo
+  await p.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await anda(p, 0.6);
+  await p.click('.rodape a[href="#inicio"]');
+  await p.waitForFunction(() => scrollY < 2, null, { timeout: 9000 }).catch(() => anota('"Voltar ao topo" não chega ao começo da página', 'menu'));
   const mortos = await p.$$eval('a[href^="#"]', (l) => l.filter((a) => a.hash.length > 1 && !document.getElementById(a.hash.slice(1))).map((a) => a.hash));
   for (const m of mortos) anota(`link para uma parte que não existe: ${m}`, 'menu');
   await p.context().close();
@@ -559,6 +664,8 @@ async function conta(tela, numero) {
   if (mensagem(l.href) !== certa) anota(`mensagem do WhatsApp: "${mensagem(l.href)}"`, nome);
   if (!l.href.startsWith(`https://wa.me/${digitos}?text=`)) anota(`link do WhatsApp sem o número certo: ${l.href.split('?')[0]}`, nome);
   if (l.alvo !== '_blank') anota('o WhatsApp não abre em outra aba', nome);
+  const doRodape = await p.$eval('.rodape a[href^="https://wa.me/"]', (a) => ({ href: a.href, alvo: a.target }));
+  if (doRodape.href !== l.href || doRodape.alvo !== '_blank') anota('o WhatsApp do rodapé não leva a mensagem que a pessoa escreveu', nome);
   await p.waitForSelector('.escrita.riscada', { timeout: 8000 }).catch(() => anota('a tarefa escrita não é riscada', nome));
   await p.context().close();
 }
@@ -573,6 +680,7 @@ async function parada(nome, tela, opcoes, prepara, espera = 700) {
   );
   for (const t of some) anota(`título escondido: "${t}"`, nome);
   await vazias(p, nome);
+  await fim(p, nome, false);
   if (fotos) await p.screenshot({ path: join(fotos, `${nome.replace(/\W+/g, '-')}.png`), fullPage: true });
   await p.context().close();
 }
@@ -615,6 +723,7 @@ if (lido) {
     ['placa de vídeo que cai, 390px', () => passeio([390, 844], ['.papelada', 1.9, '.passo:nth-child(2) h2'])],
     ['placa de vídeo que cai, 1440px', () => passeio([1440, 900], ['.servicos', 0.2, '.servicos h2'])],
   ].filter(([nome]) => nome.includes(so));
+  if (!provas.length && !esperam.length) anota(`nenhuma prova tem "${so}" no nome`);
   const faz = ([nome, prova]) => prova().catch((e) => anota(`a prova parou: ${e.message.split('\n')[0]}`, nome));
   await Promise.all([
     ...esperam.map(faz), // estas quase só esperam: correm por fora

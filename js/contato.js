@@ -2,7 +2,7 @@
 // a tarefa é riscada e a mensagem já sai pronta.
 import { CEUS } from './ceu.js';
 import { Olhar } from './olhar.js';
-import { $, amortece, faixa, prende, suave, umaColuna } from './util.js';
+import { $, $$, amortece, faixa, prende, suave, umaColuna } from './util.js';
 import { linkZap, mensagem } from './zap.js';
 
 const SOL = [1, 0.86, 0.58];
@@ -13,11 +13,13 @@ export class Tarefa {
     this.campo = $('#tarefa');
     this.caixa = $('.escrita');
     this.espelho = $('.espelho .risca');
-    this.botao = $('[data-zap="tarefa"]');
+    this.links = $$('[data-zap="tarefa"]'); // o botão do contato e o link do rodapé
     this.apoio = $('.apoio');
     this.convite = this.apoio.textContent;
-    this.botao.target = '_blank';
-    this.botao.rel = 'noopener';
+    for (const a of this.links) {
+      a.target = '_blank';
+      a.rel = 'noopener';
+    }
     this.escreveu = -99; // momento da última tecla, para o olhar
     this.riscou = -99;
     this.agora = 0;
@@ -50,7 +52,7 @@ export class Tarefa {
     this.espelho.textContent = this.campo.value;
     this.caixa.classList.remove('riscada');
     this.apoio.textContent = this.convite;
-    this.botao.href = linkZap(mensagem(this.texto.replace(/[.!?]+$/, '')));
+    for (const a of this.links) a.href = linkZap(mensagem(this.texto.replace(/[.!?]+$/, '')));
     this.escreveu = this.agora;
     this.ajusta();
     clearTimeout(this.relogio);
@@ -104,10 +106,12 @@ export class Contato {
     this.topo = s.top + scrollY;
     this.alto = s.height;
     this.lugar = { x: f.left, y: 0, escala: f.width / 1672, h: f.height };
+    this.peito = 285 * this.lugar.escala; // o que sobra embaixo do queixo: é até onde vão os riscos do rodapé
   }
 
   visivel() {
-    return this.secao.getBoundingClientRect().top < innerHeight - 1;
+    const { top, bottom } = this.secao.getBoundingClientRect();
+    return top < innerHeight - 1 && bottom > 0;
   }
 
   quadro(e, saida) {
@@ -116,9 +120,9 @@ export class Contato {
     tarefa.agora = e.tempo;
     const s = this.secao.getBoundingClientRect(); // ao vivo: o campo cresce enquanto a pessoa escreve
     const entrou = prende((h - s.top) / h);
-    // no computador a figura fica parada e a página abre em cima dela;
-    // no celular ela acompanha a página, para nunca passar atrás do texto
-    lugar.y = this.celular ? s.bottom - lugar.h : h - lugar.h;
+    // no computador a página abre em cima da figura, que fica parada até o rodapé chegar e sobe com ele;
+    // no celular ela acompanha a página o tempo todo, para nunca passar atrás do texto
+    lugar.y = (this.celular ? s.bottom : Math.min(h, s.bottom)) - lugar.h;
 
     const { olhar } = this;
     const mouse = e.mouse;

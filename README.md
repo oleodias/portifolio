@@ -17,7 +17,7 @@
 
 ## A página
 
-Uma página só, que atravessa uma noite de trabalho. Começa às 18:30, no fim do expediente, passa pela papelada e termina de manhã, com a tarefa riscada. O relógio no topo anda junto com a rolagem.
+Uma página só, que atravessa uma noite de trabalho. Começa às 18:30, no fim do expediente, passa pela papelada, amanhece com a tarefa riscada e termina às 8 horas, no novo expediente. O relógio no topo anda junto com a rolagem.
 
 | Parte | O que acontece |
 |---|---|
@@ -28,6 +28,7 @@ Uma página só, que atravessa uma noite de trabalho. Começa às 18:30, no fim 
 | **Projetos** | Divine Chocolates, Site da Ciamed e News Explorer. |
 | **Sobre** | Encantado antes do amanhecer. As janelas acendem perto do mouse. |
 | **Contato** | A pessoa escreve o que faz à mão e a mensagem do WhatsApp já sai pronta. |
+| **Rodapé** | Os riscos engrossam até virar uma folha clara. Nela estão os links e o nome, que ocupa a tela de uma margem à outra. |
 
 <div align="center">
 <img src="docs/partes.jpg" alt="Quatro partes do site: a esteira de papéis, a conta das horas, o projeto da Divine e a paisagem de Encantado" width="100%">
@@ -51,6 +52,7 @@ Abrir o `index.html` com dois cliques mostra a página parada, sem as animaçõe
 | **Número do WhatsApp** | `js/zap.js`, na linha `NUMERO`. Vazio, o WhatsApp abre e a pessoa escolhe o contato. |
 | Mensagem que vai no WhatsApp | `js/zap.js`, em `mensagem` |
 | Textos, projetos e links | `index.html` |
+| Rodapé: links, cidade e, no futuro, o CNPJ | fim do `index.html`, em `<footer class="rodape">` |
 | Cores e fontes | começo de `css/estilo.css` |
 | Medidas de celular e tablet | fim de `css/estilo.css` |
 | Silhueta: cabelo, nariz, gola | desenho `<svg id="figura">` no `index.html`. Depois rode `node ferramentas/imagens.mjs`, que refaz o ícone e a imagem do link. |
@@ -73,6 +75,7 @@ HTML, CSS e JavaScript puros. Não tem instalação, não tem etapa de build e n
 | `js/servicos.js`, `conta.js` | As demonstrações e a conta das horas |
 | `js/projetos.js`, `vale.js`, `esteira.js` | Projetos, a paisagem e a faixa de tecnologias |
 | `js/contato.js`, `zap.js` | O campo da tarefa e o WhatsApp |
+| `js/folha.js`, `rodape.js` | Os riscos que viram folha clara e o nome no fim da página |
 | `js/topo.js`, `texto.js`, `util.js` | Relógio e menu, letras animadas e contas pequenas |
 
 Quem prefere menos movimento ou está sem JavaScript vê a página inteira, parada. A silhueta usa todos os pontos da tela, no computador e no celular. Se o aparelho não acompanha, primeiro as cenas pesadas perdem um pouco de nitidez e, em último caso, os desenhos parados assumem.
