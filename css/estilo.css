@@ -216,7 +216,10 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 .resultado strong { display: block; font: 400 clamp(58px, 6.6vw, 118px)/.95 var(--titulo); color: #c93300; }
 .resultado strong { white-space: nowrap; }
 .resultado .numero { font-variant-numeric: tabular-nums; display: inline-block; }
-.resultado > span { display: block; margin-top: 12px; font-size: 20px; }
+/* a frase muda de tamanho com o número: a mais comprida, escondida, guarda o lugar para nada pular */
+.traduz { display: grid; margin-top: 12px; font-size: 20px; }
+.traduz > *, .traduz::after { grid-area: 1 / 1; }
+.traduz::after { content: 'É como pagar mais de uma pessoa o mês inteiro só para copiar e colar.'; visibility: hidden; }
 .ressalva { color: #5b4636; max-width: 30em; margin-bottom: 24px; }
 .pilhas { position: relative; min-height: 420px; }
 .pilhas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

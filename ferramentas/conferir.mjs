@@ -584,6 +584,27 @@ async function menu() {
   await p.context().close();
 }
 
+/** O celular vira de lado, ou a janela muda de tamanho, no meio da leitura: a página se mede de novo e nada fica do tamanho antigo. */
+async function vira(de, para) {
+  const nome = `vira de ${de[0]}px para ${para[0]}px`;
+  const p = await abre(nome, de);
+  await comeca(p);
+  await vai(p, '.conta');
+  await anda(p, 1);
+  await p.setViewportSize({ width: para[0], height: para[1] });
+  await p.waitForTimeout(300);
+  for (const parte of PARTES.slice(1)) {
+    await vai(p, parte);
+    await anda(p, 1.6);
+    await assenta(p);
+    for (const s of [...(await sobras(p)), ...(await leitura(p, true))]) anota(s, `${nome}, ${parte}`);
+    const tortos = await p.$$eval('canvas', (l) => l.filter((c) => c.clientHeight && Math.abs(c.width / c.clientWidth / (c.height / c.clientHeight) - 1) > 0.02).map((c) => c.id));
+    for (const c of tortos) anota(`o desenho #${c} fica esticado`, `${nome}, ${parte}`);
+  }
+  await fim(p, nome, true);
+  await p.context().close();
+}
+
 /** Link direto (…/#contato): já abre no lugar, sem deslizar pelo site, mesmo com a página crescendo ao montar. */
 async function linkDireto(tela) {
   for (const alvo of ['contato', 'projetos']) {
@@ -667,6 +688,98 @@ async function conta(tela, numero) {
   const doRodape = await p.$eval('.rodape a[href^="https://wa.me/"]', (a) => ({ href: a.href, alvo: a.target }));
   if (doRodape.href !== l.href || doRodape.alvo !== '_blank') anota('o WhatsApp do rodapé não leva a mensagem que a pessoa escreveu', nome);
   await p.waitForSelector('.escrita.riscada', { timeout: 8000 }).catch(() => anota('a tarefa escrita não é riscada', nome));
+  await p.context().close();
+}
+
+/** As pilhas da conta: mexer nos controles é fluido. Nenhuma folha cortada na borda ou por cima da frase, nada que suma ou pule de uma vez e a página parada em volta. */
+async function pilhas(tela) {
+  const nome = `pilhas, ${tela[0]}px`;
+  const p = await abre(nome, tela);
+  await comeca(p);
+  await vai(p, '.pilhas');
+  await p.waitForTimeout(90);
+  await anda(p, 3);
+  const achou = await p.evaluate(() => {
+    const { passo } = __teste;
+    const desenho = document.querySelector('#pilhas');
+    const [pessoas, minutos] = [document.querySelector('#pessoas'), document.querySelector('#minutos')];
+    const mexe = (a, b) => {
+      pessoas.value = a;
+      minutos.value = b;
+      pessoas.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    // o desenho em miniatura, para ver as bordas e comparar um quadro com o outro
+    const olho = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const [L, A] = [200, Math.round((200 * desenho.height) / desenho.width)];
+    Object.assign(olho.canvas, { width: L, height: A });
+    const foto = () => {
+      olho.clearRect(0, 0, L, A);
+      olho.drawImage(desenho, 0, 0, L, A);
+      return olho.getImageData(0, 0, L, A).data;
+    };
+    // compara manchas de 8 por 8: as letrinhas das folhas não contam, só o papel que aparece, some ou anda
+    const manchas = (f) => {
+      const s = new Float64Array(Math.ceil(L / 8) * Math.ceil(A / 8));
+      for (let y = 0; y < A; y++) for (let x = 0; x < L; x++) s[(y >> 3) * Math.ceil(L / 8) + (x >> 3)] += f[(y * L + x) * 4 + 3];
+      return s;
+    };
+    const muda = (a, b) => {
+      const m = manchas(b);
+      return manchas(a).reduce((soma, v, i) => soma + Math.abs(v - m[i]), 0);
+    };
+    const saida = new Set();
+    const regua = document.createRange();
+    regua.selectNodeContents(document.querySelector('.legenda'));
+    const quina = desenho.getBoundingClientRect();
+    const linhas = [...regua.getClientRects()].map((r) => [r.left - quina.left, r.right - quina.left, r.top - quina.top, r.bottom - quina.top].map((v) => Math.round((v * L) / quina.width)));
+    const olha = (f) => {
+      const tem = (x, y) => f[(y * L + x) * 4 + 3] > 30;
+      for (let x = 0; x < L; x++) if (tem(x, 0) || tem(x, A - 1)) saida.add('folha cortada na borda do desenho');
+      for (let y = 0; y < A; y++) if (tem(0, y) || tem(L - 1, y)) saida.add('folha cortada na borda do desenho');
+      for (const [x0, x1, y0, y1] of linhas) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (tem(x, y)) saida.add('folha por cima da frase');
+    };
+    let antes = foto();
+    for (const [a, b] of [[15, 240], [5, 220], [8, 240], [1, 60], [3, 60], [5, 95], [5, 120], [5, 165], [8, 205], [6, 140]]) {
+      const comeco = antes;
+      const de = document.querySelector('#horas').textContent;
+      mexe(a, b);
+      passo(0.001);
+      let agora = foto();
+      const susto = muda(comeco, agora);
+      let maior = 0;
+      for (let i = 0; i < 150; i++) {
+        antes = agora;
+        passo(1 / 60);
+        agora = foto();
+        maior = Math.max(maior, muda(antes, agora));
+        olha(agora);
+      }
+      const tudo = muda(comeco, agora);
+      const caminho = `de ${de} para ${document.querySelector('#horas').textContent} horas`;
+      const parte = (v) => `${Math.round((v / tudo) * 100)}% da mudança`;
+      if (susto > tudo * 0.05) saida.add(`mexer no controle troca o desenho de uma vez (${caminho}: ${parte(susto)} na hora)`);
+      if (maior > tudo * 0.35) saida.add(`a animação dá um pulo (${caminho}: ${parte(maior)} em um só quadro)`);
+      passo(1 / 60);
+      antes = foto();
+      if (antes.some((v, i) => v !== agora[i])) saida.add(`a animação não termina em 2,5 segundos (${caminho})`);
+    }
+    // a pessoa arrastando o controle de um lado para o outro
+    for (let i = 0; i < 60; i++) {
+      mexe(1 + Math.round(7 + 7 * Math.sin(i * 0.35)), 5 * (1 + Math.round(23 + 23 * Math.sin(i * 0.23))));
+      for (let k = 0; k < 3; k++) passo(1 / 60);
+      olha(foto());
+    }
+    // o número e a frase mudam de tamanho; o que está em volta fica no lugar
+    const lugares = new Set();
+    for (let a = 1; a <= 15; a++) for (let b = 5; b <= 240; b += 5) {
+      mexe(a, b);
+      const y = document.querySelector('.conta').getBoundingClientRect().top;
+      lugares.add(['#pilhas', '.ressalva', '.projetos'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top - y)).join());
+    }
+    if (lugares.size > 1) saida.add(`mexer no controle empurra a página (${lugares.size} posições diferentes)`);
+    return [...saida];
+  });
+  for (const a of achou) anota(a, nome);
   await p.context().close();
 }
 
@@ -844,9 +957,11 @@ if (lido) {
   const provas = [
     ...TELAS.map((t) => [`passeio ${t[0]}px`, () => passeio(t)]),
     ['menu', menu],
+    ...[[[390, 844], [844, 390]], [[1440, 900], [534, 858]]].map(([de, para]) => [`vira ${de[0]}px`, () => vira(de, para)]),
     ...[[390, 844], [1440, 900]].map((t) => [`link direto ${t[0]}px`, () => linkDireto(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`aparelho lento ${t[0]}px`, () => lento(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`conta ${t[0]}px`, () => conta(t, lido.numero)]),
+    ...[[320, 568], [390, 844], [534, 858], [844, 390], [1280, 720], [1440, 900]].map((t) => [`pilhas ${t[0]}px`, () => pilhas(t)]),
     ...[[320, 568], [360, 640], [390, 844], [430, 932], [640, 360], [844, 390], [1440, 900]].map((t) => [`recado ${t[0]}px`, () => recado(t, lido.numero)]),
     ...[[390, 844], [1440, 900]].map((t) => [`recado sem movimento ${t[0]}px`, () => recado(t, lido.numero, true)]),
     ...[[390, 844], [820, 1180], [844, 390], [1024, 768], [1440, 900]].map((t) => [`rosto ${t[0]}px`, () => rosto(t)]),

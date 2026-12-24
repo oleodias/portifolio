@@ -95,7 +95,7 @@ async function comeca() {
     papeis.mede();
     vale.mede();
     contato.mede();
-    for (const parte of partes) if (parte.w !== undefined || parte.alto !== undefined) parte.mede();
+    for (const parte of partes) parte.mede?.();
     topo.mede();
   };
   addEventListener('resize', () => {

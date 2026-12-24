@@ -39,6 +39,8 @@ A classe do `<html>` diz em que estado a página está:
 - **Aparelho fraco:** `js/ritmo.js` baixa a `estado.nitidez` antes de desligar as cenas.
 - **Folha clara entra riscada** (`js/folha.js`): os riscos ficam no fim da parte anterior, embaixo do último texto e nunca por cima do rosto.
 - **Campo do contato** (`js/tarefa.js`): a prévia e o botão usam a mesma `mensagem()`, de `js/zap.js`. O campo nasce escondido e aparece quando esse arquivo liga, porque é ele que leva o texto. As frases de ajuda cabem em uma linha: se a altura mudar, o botão foge do dedo. Com o campo vazio, o botão aponta para o próprio campo, porque há lugares que abrem o link mesmo quando a página segura o clique.
+- **Pilhas da conta** (`js/conta.js`): cada folha guarda até onde já foi, então mexer no controle no meio do caminho não recomeça nada. O voo passa por baixo da frase, e a frase mais comprida já tem o lugar dela reservado.
+- **Parte nova com medidas:** ponha as contas em `mede()`; `js/principal.js` chama de novo quando a tela muda de tamanho.
 - **`window.__teste`** só existe em `127.0.0.1`. A conferência usa para andar o tempo.
 - **Mudou a silhueta?** Rode `node ferramentas/imagens.mjs`.
 
