@@ -330,6 +330,83 @@ async function passeio(tela, placaCai) {
   await p.context().close();
 }
 
+/** A cabeça segue o mouse sem o rosto mudar de formato e sem encostar no texto: na capa e no contato. */
+async function rosto(tela) {
+  const nome = `rosto, ${tela[0]}px`;
+  const p = await abre(nome, tela);
+  await comeca(p);
+  for (const parte of ['capa', 'contato']) {
+    await vai(p, `.${parte}`);
+    await p.waitForTimeout(90);
+    const achou = await p.evaluate(async (parte) => {
+      const { estado, passo } = __teste;
+      const cena = __teste[parte];
+      const { posiciona } = await import(new URL('js/silhueta.js', document.baseURI).href);
+      const { malha } = cena.ceu;
+      const { n, base, peso, pontos } = malha;
+      let pose; // a última posição pedida para a cabeça
+      const andava = cena.olhar.anda.bind(cena.olhar);
+      cena.olhar.anda = (...tempo) => (pose = andava(...tempo));
+      // cinco marcas da cabeça, escolhidas no desenho: a distância entre elas não pode mudar
+      const marca = (y0, y1, valor) => {
+        let melhor = -1;
+        for (let i = 0; i < n; i++) {
+          const [x, y] = [base[i * 2], base[i * 2 + 1]];
+          if (peso[i] > 0.999 && y > y0 && y < y1 && (melhor < 0 || valor(x, y) > valor(base[melhor * 2], base[melhor * 2 + 1]))) melhor = i;
+        }
+        return melhor;
+      };
+      const marcas = { nariz: marca(400, 500, (x) => x), testa: marca(330, 370, (x) => x), queixo: marca(545, 600, (x) => x), nuca: marca(400, 470, (x) => -x), topo: marca(0, 250, (x, y) => -y) };
+      const longe = (v, a, b) => Math.hypot(v[a * 2] - v[b * 2], v[a * 2 + 1] - v[b * 2 + 1]);
+      const pares = Object.entries(marcas).flatMap(([a, i], k, l) => l.slice(k + 1).map(([b, j]) => ({ nome: `${a} e ${b}`, i, j, certo: longe(base, i, j) })));
+      const doRosto = pares.filter((q) => !q.nome.includes('topo'));
+      const textos = [...document.querySelectorAll(parte === 'capa' ? '.letras, .lado > *' : '.contato-texto > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+      const saida = [];
+      let pior = { fica: 1 };
+      let folga = 1e9;
+      const mede = (quais, x, y) => {
+        for (const q of quais) {
+          const fica = longe(pontos, q.i, q.j) / q.certo;
+          if (Math.abs(fica - 1) > Math.abs(pior.fica - 1)) pior = { fica, nome: q.nome, x, y };
+        }
+      };
+      const olha = async (x, y) => {
+        const m = estado.mouse;
+        for (let i = 0; i < 50; i++) {
+          Object.assign(m, x === null ? { ativo: false } : { x: x * innerWidth, y: y * innerHeight, ativo: true, fino: true, quando: estado.tempo });
+          estado.semDesenho = i < 49;
+          passo(0.05);
+          posiciona(malha, pose);
+          mede(doRosto, x, y); // no meio do caminho só o cabelo pode balançar
+        }
+        await new Promise((r) => setTimeout(r, 20));
+        mede(pares, x, y);
+        const { lugar } = cena;
+        const tela = (i) => [lugar.x + pontos[i * 2] * lugar.escala, lugar.y + pontos[i * 2 + 1] * lugar.escala];
+        for (let i = 0; i < n; i += 3) {
+          if (peso[i] < 0.999) continue;
+          const [px, py] = tela(i);
+          for (const r of textos) folga = Math.min(folga, Math.max(r.left - px, px - r.right, r.top - py, py - r.bottom));
+        }
+        return tela(marcas.nariz);
+      };
+      const lugares = [];
+      for (const y of [0.1, 0.42, 0.9]) for (const x of [0.03, 0.22, 0.34, 0.46, 0.7, 0.97]) lugares.push([x, y]);
+      const nariz = {};
+      for (const [x, y] of lugares) nariz[`${x} ${y}`] = await olha(x, y);
+      for (let i = 0; i < 4; i++) await olha(null); // sem mouse, ele olha em volta
+      if (Math.abs(pior.fica - 1) > 0.012) saida.push(`o rosto muda de formato quando a cabeça segue o mouse: entre ${pior.nome} fica ${Math.round(pior.fica * 100)}% do desenho`);
+      if (folga < 8) saida.push(`a cabeça encosta no texto (folga de ${Math.round(folga)}px)`);
+      const anda = (a, b, eixo) => Math.abs(nariz[a][eixo] - nariz[b][eixo]) / cena.lugar.escala;
+      if (anda('0.03 0.42', '0.97 0.42', 0) < 18) saida.push('a cabeça não acompanha o mouse para os lados');
+      if (anda('0.97 0.1', '0.97 0.9', 1) < 40) saida.push('a cabeça não acompanha o mouse para cima e para baixo');
+      return saida;
+    }, parte);
+    for (const a of achou) anota(a, `${nome}, .${parte}`);
+  }
+  await p.context().close();
+}
+
 /** Cada item do menu para na borda da parte certa e fica marcado. */
 async function menu() {
   const p = await abre('menu', [1280, 720]);
@@ -468,6 +545,7 @@ if (lido) {
     ...[[390, 844], [1440, 900]].map((t) => [`link direto ${t[0]}px`, () => linkDireto(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`aparelho lento ${t[0]}px`, () => lento(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`conta ${t[0]}px`, () => conta(t, lido.numero)]),
+    ...[[390, 844], [820, 1180], [844, 390], [1024, 768], [1440, 900]].map((t) => [`rosto ${t[0]}px`, () => rosto(t)]),
     ...[[390, 844], [1440, 900]].flatMap((t) => [
       [`sem movimento ${t[0]}px`, () => parada(`sem movimento, ${t[0]}px`, t, { reducedMotion: 'reduce' })],
       [`sem placa de vídeo ${t[0]}px`, () => parada(`sem placa de vídeo, ${t[0]}px`, t, {}, semPlaca)],

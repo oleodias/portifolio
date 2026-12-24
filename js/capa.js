@@ -113,8 +113,7 @@ export class Capa {
     olhar.soma = 0.3 * (1 - vaiVem(faixa(ti, 0.55, 1.95))); // começa de cabeça baixa
     const pose = olhar.anda(e.dt, e.tempo);
     const mergulho = suave(faixa(p, 0.1, 0.5));
-    pose.giro *= 1 - mergulho;
-    pose.inclina *= 1 - mergulho;
+    for (const parte of ['avanca', 'inclina', 'tronco']) pose[parte] *= 1 - mergulho;
 
     // ---- sol: nasce atrás dele e depois vai atrás do mouse
     const nasce = saiForte(faixa(ti, 0.1, 2.5));

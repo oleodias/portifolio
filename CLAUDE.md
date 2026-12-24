@@ -10,6 +10,7 @@ O `README.md` diz onde muda cada coisa, como ver o site no computador e como col
 Não desfazer sem ele pedir.
 - **Capa:** silhueta preta de perfil, olhando para a direita, sobre o degradê laranja e vermelho. Sem óculos, sem detalhe do rosto e sem estampa na camisa. É um desenho editável no `index.html`, não uma foto.
 - **A silhueta fica na capa e no contato.** Nenhuma foto ou rosto em outra parte.
+- **O rosto não muda de formato quando a cabeça segue o mouse.** A cabeça é rígida; quem dobra é o pescoço (`js/silhueta.js`).
 - **Projetos:** Divine Chocolates em destaque, depois Site da Ciamed e News Explorer. Outro projeto só entra quando ele pedir. Sem palco em 3D.
 - **Serviços, nesta ordem:** automações, sistemas internos, sites.
 - **WhatsApp é o botão principal.** O LinkedIn é a segunda opção.
