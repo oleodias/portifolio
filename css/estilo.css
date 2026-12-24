@@ -131,8 +131,7 @@ html:not(.vivo) .relogio { visibility: hidden; }
 .agora { font-size: clamp(26px, 2.35vw, 42px); line-height: 1.18; font-weight: 500; margin-bottom: 22px; max-width: 16em; }
 .servico-texto > p:not(.antes, .agora) { max-width: 33em; color: #ecdccb; }
 .servico-texto > .dica { margin-top: 18px; color: #ffb274 !important; font-size: 16px; }
-.dica-toque { display: none; }
-@media (hover: none) { .dica-mouse { display: none; } .dica-toque { display: inline; } }
+@media (hover: none) { .dica-mouse { display: none; } }
 .demo { position: relative; }
 
 /* Fluxo: o pedido que anda sozinho */
@@ -265,10 +264,9 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 }
 
 /* Sobre */
-.sobre { position: relative; min-height: calc(100vh + 7vw); padding: 0; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5.4fr); grid-template-rows: minmax(0, 1fr) auto auto; align-items: end; column-gap: clamp(24px, 4vw, 80px); overflow: hidden; }
-.legenda-vale { position: relative; align-self: end; grid-column: 1; padding: 0 0 20px var(--margem); font-size: 16px; color: #ffd9b3; }
+.sobre { position: relative; min-height: calc(100vh + 7vw); padding: 0; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5.4fr); grid-template-rows: minmax(0, 1fr) auto; align-items: end; column-gap: clamp(24px, 4vw, 80px); overflow: hidden; }
 .vale { grid-area: 1 / 1; }
-.sobre-texto { position: relative; grid-area: 1 / 2 / 3; align-self: center; padding: 14vh var(--margem) 12vh 0; max-width: 700px; }
+.sobre-texto { position: relative; grid-area: 1 / 2; align-self: center; padding: 14vh var(--margem) 12vh 0; max-width: 700px; }
 .sobre h2 { font-size: clamp(58px, 6.8vw, 124px); margin-bottom: .34em; }
 .sobre-texto p + p { margin-top: 16px; }
 .elos { display: flex; gap: 28px; }
@@ -398,7 +396,6 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .sobre { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding-top: 10vh; }
   .sobre-texto { grid-area: auto; order: -1; padding: 0 20px; max-width: none; }
   .vale { grid-area: auto; height: 98vw; }
-  .legenda-vale { padding: 0 20px 16px; font-size: 15px; }
   .sobre h2 { font-size: min(17vw, 118px); }
   .contato { min-height: 100vh; min-height: 100svh; }
   .figura-manha { left: -9vw; width: 152vw; }
@@ -450,8 +447,8 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 .sem-palco .papelada { height: auto; }
 .sem-palco .papelada-fixa { position: relative; height: auto; min-height: 100vh; padding: 12vh 0; background: var(--preto); }
 .sem-palco .passo { position: relative; inset: auto; padding: 5vh var(--margem); opacity: 1; }
-.sem-palco .dica-mouse, .sem-palco .dica-toque, .sem-palco .convite { display: none; }
 .calmo .sobre::before, .sem-palco .sobre::before { content: ''; position: absolute; inset: 0 0 calc(clamp(40px, 5vw, 84px) + 28px); background: #0a0201 url(../img/vale.webp) 0 100% / cover no-repeat; }
+.sem-palco .dica-mouse, .sem-palco .convite { display: none; }
 @media (max-width: 559px), (max-width: 900px) and (min-height: 501px) {
   .calmo .sobre::before, .sem-palco .sobre::before { top: auto; height: 124vw; background-size: auto 100%; background-position: 17% 100%; -webkit-mask-image: linear-gradient(transparent, #000 34%); mask-image: linear-gradient(transparent, #000 34%); }
 }
@@ -463,7 +460,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 .calmo .quadro:empty { display: none; }
 .calmo .papelada-fixa, .calmo .divine-fixa { position: relative; height: auto; min-height: 0; padding-top: 12vh; padding-bottom: 12vh; }
 .calmo .passo { position: relative; inset: auto; padding: 5vh var(--margem); }
-.calmo .convite, .calmo .dica-mouse, .calmo .dica-toque, .calmo .maozinha, .calmo .lente { display: none; }
+.calmo .convite, .calmo .dica-mouse, .calmo .maozinha, .calmo .lente { display: none; }
 .calmo .leque { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 .calmo .leque img { position: relative; left: auto; top: auto; width: 100%; margin: 0; }
 .calmo .divine-palco { height: auto; padding-right: var(--margem); }

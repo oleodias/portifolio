@@ -338,7 +338,7 @@ export class Vale {
     this.secao = $('.sobre');
     this.quadroDoVale = $('.vale');
     this.esteira = $('.esteira');
-    this.textos = [$('.sobre-texto'), $('.legenda-vale')];
+    this.textos = [$('.sobre-texto')];
     this.prog = programa(gl, TELA, F);
     this.luzProg = programa(gl, V_LUZ, F_LUZ);
     this.aveProg = programa(gl, V_AVE, F_AVE);
