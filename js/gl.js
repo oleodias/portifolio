@@ -91,17 +91,20 @@ export function ligaTextura(gl, vaga, textura, lugar) {
   gl.uniform1i(lugar, vaga);
 }
 
-/** Carrega uma imagem do site como textura (sem depender de permissão de origem). */
-export async function carregaTextura(gl, url, comMip = false) {
+/**
+ * Carrega uma imagem do site como textura (sem depender de permissão de origem).
+ * mip: com cópias menores, para aparecer reduzida sem tremer. cinza: um canal só, que ocupa um quarto da memória.
+ */
+export async function carregaTextura(gl, url, { mip = false, cinza = false } = {}) {
   const resposta = await fetch(url);
   if (!resposta.ok) throw new Error(`${url}: ${resposta.status}`);
   const imagem = await createImageBitmap(await resposta.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, imagem);
-  if (comMip) gl.generateMipmap(gl.TEXTURE_2D);
-  filtro(gl, comMip);
+  gl.texImage2D(gl.TEXTURE_2D, 0, cinza ? gl.R8 : gl.RGBA8, cinza ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, imagem);
+  if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+  filtro(gl, mip);
   t.largura = imagem.width;
   t.altura = imagem.height;
   imagem.close();

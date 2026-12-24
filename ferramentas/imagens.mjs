@@ -1,9 +1,11 @@
 /*
- * Refaz as imagens que saem da silhueta. Rode depois de mudar o desenho no index.html:
- *   node ferramentas/imagens.mjs
+ * Refaz as imagens que são fotos do próprio site:
+ *   node ferramentas/imagens.mjs           depois de mudar a silhueta no index.html
+ *   node ferramentas/imagens.mjs --vale    depois de mudar a paisagem do Sobre
  *
  * img/icone.svg e img/icone-180.png: o ícone da aba e da tela inicial do celular
  * img/compartilhar.jpg: a imagem que aparece quando alguém manda o link
+ * img/vale.webp: a paisagem parada, para quem vê a página sem movimento
  *
  * Precisa do Playwright (já vem na sessão do Claude na nuvem). O site não depende deste arquivo.
  */
@@ -14,6 +16,45 @@ import { PASTA, abreSite, raiz } from './navegador.mjs';
 
 const LARGO = 1200;
 const ALTO = 630;
+
+/** Diminui a foto da tela com capricho e salva no tipo pedido. */
+async function guarda(pagina, foto, arquivo, largura, altura, type, quality) {
+  const dados = await pagina.evaluate(async ([dados, largura, altura, type, quality]) => {
+    const png = await (await fetch(`data:image/png;base64,${dados}`)).blob();
+    const tela = new OffscreenCanvas(largura, altura);
+    tela.getContext('2d').drawImage(await createImageBitmap(png, { resizeWidth: largura, resizeHeight: altura, resizeQuality: 'high' }), 0, 0);
+    const pronta = new Uint8Array(await (await tela.convertToBlob({ type, quality })).arrayBuffer());
+    return btoa(pronta.reduce((t, b) => t + String.fromCharCode(b), ''));
+  }, [foto.toString('base64'), largura, altura, type, quality]);
+  writeFileSync(join(raiz, arquivo), Buffer.from(dados, 'base64'));
+}
+
+if (process.argv.includes('--vale')) {
+  const [largura, altura] = [1600, 1000];
+  const { navegador, endereco, fecha } = await abreSite();
+  const p = await navegador.newPage({ viewport: { width: largura, height: altura }, deviceScaleFactor: 2 });
+  await p.goto(endereco + PASTA, { waitUntil: 'load' });
+  await p.addStyleTag({ content: '.topo, .sobre-texto { opacity: 0 !important; }' });
+  await p.waitForFunction(() => window.__teste, null, { timeout: 25000 });
+  await p.evaluate((altura) => {
+    __teste.estado.parado = true;
+    __teste.capa.inicio = -20;
+    scrollTo({ top: __teste.vale.base - altura, behavior: 'instant' });
+  }, altura);
+  await p.waitForFunction(() => __teste.vale.pronto);
+  await p.evaluate(() => {
+    const { estado, vale, passo } = __teste;
+    vale.caixa = [-9e3, -9e3, -8e3, -8e3]; // sem recorte para o texto
+    estado.semDesenho = true;
+    passo(0.05, 160);
+    estado.semDesenho = false;
+    passo(0.05, 2);
+  });
+  await guarda(p, await p.screenshot(), 'img/vale.webp', largura, altura, 'image/webp', 0.72);
+  await fecha();
+  console.log('Pronto: img/vale.webp');
+  process.exit();
+}
 
 /* ---------- Ícone: a cabeça e a gola, com menos pontos ---------- */
 
@@ -92,14 +133,6 @@ await capa.evaluate(async () => {
     if (i % 6 === 5) await new Promise((r) => setTimeout(r, 10));
   }
 });
-const grande = (await capa.screenshot()).toString('base64');
-const foto = await capa.evaluate(async ([dados, largura, altura]) => {
-  const png = await (await fetch(`data:image/png;base64,${dados}`)).blob();
-  const tela = new OffscreenCanvas(largura, altura);
-  tela.getContext('2d').drawImage(await createImageBitmap(png, { resizeWidth: largura, resizeHeight: altura, resizeQuality: 'high' }), 0, 0);
-  const jpg = new Uint8Array(await (await tela.convertToBlob({ type: 'image/jpeg', quality: 0.9 })).arrayBuffer());
-  return btoa(jpg.reduce((t, b) => t + String.fromCharCode(b), ''));
-}, [grande, LARGO, ALTO]);
-writeFileSync(join(raiz, 'img/compartilhar.jpg'), Buffer.from(foto, 'base64'));
+await guarda(capa, await capa.screenshot(), 'img/compartilhar.jpg', LARGO, ALTO, 'image/jpeg', 0.9);
 await fecha();
 console.log('Prontos: img/icone.svg, img/icone-180.png e img/compartilhar.jpg');

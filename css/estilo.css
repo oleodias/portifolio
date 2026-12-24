@@ -266,7 +266,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 /* Sobre */
 .sobre { position: relative; min-height: calc(100vh + 7vw); padding: 0; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5.4fr); grid-template-rows: minmax(0, 1fr) auto; align-items: end; column-gap: clamp(24px, 4vw, 80px); overflow: hidden; }
 .vale { grid-area: 1 / 1; }
-.sobre-texto { position: relative; grid-area: 1 / 2; align-self: center; padding: 14vh var(--margem) 12vh 0; max-width: 700px; }
+.sobre-texto { position: relative; z-index: 1; grid-area: 1 / 2; align-self: center; padding: 14vh var(--margem) 12vh 0; max-width: 700px; }
 .sobre h2 { font-size: clamp(58px, 6.8vw, 124px); margin-bottom: .34em; }
 .sobre-texto p + p { margin-top: 16px; }
 .elos { display: flex; gap: 28px; }
@@ -321,6 +321,8 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 .volta { margin-top: clamp(14px, 2.4vh, 28px); }
 @media (hover: hover) { .rodape-colunas a:hover { background-position: 0 92%; background-size: 100% 2px; } }
 .rodape-linha { margin-top: auto; padding: 72px 0 14px; border-bottom: 1px solid #cdb698; font-size: 16px; color: #5b4636; }
+.credito { white-space: nowrap; }
+.credito a { display: inline-block; margin: -12px 0; padding: 12px 0; text-decoration-thickness: 1px; text-underline-offset: 3px; } /* a folga é área de toque: não empurra a linha */
 /* a letra tem 0.735 de altura e o nome, 3.631 de largura: assim ele vai de uma margem à outra em qualquer tela */
 .nome-grande { margin: 0 calc(-1 * var(--margem)); padding: .15em var(--margem) .012em; text-indent: -.04em; overflow: hidden; overflow: clip; font: 400 calc((100vw - 2 * var(--margem)) / 3.631)/.735 var(--titulo); font-size: calc(100cqw / 3.631); white-space: nowrap; }
 .nome-grande > span { display: inline-block; text-indent: 0; }
@@ -447,10 +449,10 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 .sem-palco .papelada { height: auto; }
 .sem-palco .papelada-fixa { position: relative; height: auto; min-height: 100vh; padding: 12vh 0; background: var(--preto); }
 .sem-palco .passo { position: relative; inset: auto; padding: 5vh var(--margem); opacity: 1; }
-.calmo .sobre::before, .sem-palco .sobre::before { content: ''; position: absolute; inset: 0 0 calc(clamp(40px, 5vw, 84px) + 28px); background: #0a0201 url(../img/vale.webp) 0 100% / cover no-repeat; }
 .sem-palco .dica-mouse, .sem-palco .convite { display: none; }
+.calmo .sobre::before, .sem-palco .sobre::before { content: ''; position: absolute; inset: 0 0 calc(clamp(40px, 5vw, 84px) + 28px); background: linear-gradient(90deg, rgb(8 2 1 / 0) 42%, rgb(8 2 1 / .55) 60%), #0a0201 url(../img/vale.webp) 0 100% / cover no-repeat; }
 @media (max-width: 559px), (max-width: 900px) and (min-height: 501px) {
-  .calmo .sobre::before, .sem-palco .sobre::before { top: auto; height: 124vw; background-size: auto 100%; background-position: 17% 100%; -webkit-mask-image: linear-gradient(transparent, #000 34%); mask-image: linear-gradient(transparent, #000 34%); }
+  .calmo .sobre::before, .sem-palco .sobre::before { top: auto; height: 124vw; background-image: url(../img/vale.webp); background-size: auto 100%; background-position: 22% 100%; -webkit-mask-image: linear-gradient(transparent, #000 34%); mask-image: linear-gradient(transparent, #000 34%); }
 }
 
 /* Sem movimento: tudo parado, na ordem da leitura */

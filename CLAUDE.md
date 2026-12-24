@@ -16,6 +16,7 @@ Não desfazer sem ele pedir.
 - **Serviços, nesta ordem:** automações, sistemas internos, sites.
 - **WhatsApp é o botão principal.** O LinkedIn é a segunda opção.
 - **O campo do contato mostra que ali se digita:** uma barrinha pisca no início da linha e um exemplo se escreve ao lado. O que a pessoa vê na tela é o que chega ao WhatsApp.
+- **Sobre:** a paisagem é Encantado de verdade: o relevo, o rio Taquari e as ruas saem do mapa. O Cristo Protetor aparece de costas, iluminado, como quem está no morro vê o sol nascer. Nenhuma frase embaixo dela.
 - **O risco é a assinatura do site:** o que era manual aparece riscado e, embaixo, como fica.
 - **Rodapé:** "Leonardo Dias" de uma margem à outra, com os links e só informação verdadeira.
 - **Sem jeito de modelo pronto:** nada de frase de efeito, etiqueta em maiúsculas em cima dos títulos ou numeração 01, 02, 03.
@@ -40,9 +41,10 @@ A classe do `<html>` diz em que estado a página está:
 - **Folha clara entra riscada** (`js/folha.js`): os riscos ficam no fim da parte anterior, embaixo do último texto e nunca por cima do rosto.
 - **Campo do contato** (`js/tarefa.js`): a prévia e o botão usam a mesma `mensagem()`, de `js/zap.js`. O campo nasce escondido e aparece quando esse arquivo liga, porque é ele que leva o texto. As frases de ajuda cabem em uma linha: se a altura mudar, o botão foge do dedo. Com o campo vazio, o botão aponta para o próprio campo, porque há lugares que abrem o link mesmo quando a página segura o clique.
 - **Pilhas da conta** (`js/conta.js`): cada folha guarda até onde já foi, então mexer no controle no meio do caminho não recomeça nada. O voo passa por baixo da frase, e a frase mais comprida já tem o lugar dela reservado.
+- **Paisagem do Sobre** (`js/vale.js`): as imagens são desenhos em tons de cinza, feitos por `ferramentas/vale.py`, `cristo.py` e `morro.py`; a cor e a luz são calculadas na hora. As medidas do começo do arquivo são as mesmas desses programas: mudou em um, mude no outro. O crédito do mapa no rodapé é condição da licença.
 - **Parte nova com medidas:** ponha as contas em `mede()`; `js/principal.js` chama de novo quando a tela muda de tamanho.
 - **`window.__teste`** só existe em `127.0.0.1`. A conferência usa para andar o tempo.
-- **Mudou a silhueta?** Rode `node ferramentas/imagens.mjs`.
+- **Mudou a silhueta?** Rode `node ferramentas/imagens.mjs`. **Mudou a paisagem?** Rode com `--vale`.
 
 ## Regras
 1. **Caminhos sempre relativos** (`img/...`, `../fontes/...`), nunca começando com `/`: o GitHub Pages publica dentro de uma subpasta. A exceção são as linhas `og:`, que pedem o endereço completo.

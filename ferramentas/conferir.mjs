@@ -4,11 +4,17 @@
  *   node ferramentas/conferir.mjs --fotos=/pasta     também salva uma foto de cada parte
  *   node ferramentas/conferir.mjs --so=390px         só as provas com esse texto no nome
  *
- * Aponta: arquivo que falta ou sobra, erro no console, pedido a outro site, rolagem lateral, texto
- * cortado, coberto ou por cima de outro, área de toque pequena, menu ou link direto que para no lugar errado,
- * conta das horas e mensagem do WhatsApp erradas, cena que não se ajusta ao aparelho, tela sem nada para ler.
- * Também abre a página sem movimento, sem JavaScript, sem placa de vídeo, com a placa que cai no meio da
- * leitura, em aparelho lento, com um arquivo que não chega e com um que demora.
+ * Aponta, por parte do site:
+ *   página inteira   arquivo que falta ou sobra, erro no console, pedido a outro site, rolagem lateral, tela sem nada
+ *                    para ler, texto cortado, espremido no botão, coberto ou por cima de outro, área de toque pequena
+ *   topo e links     topo que se mexe sozinho, menu ou link direto que para no lugar errado
+ *   silhueta         rosto que muda de formato quando a cabeça segue o mouse, contorno menos nítido no celular
+ *   conta das horas  conta errada, pilhas de papel cortadas, que pulam, que somem ou que empurram a página
+ *   paisagem         imagem que não chega, cidade apagada, rio que não aparece, Cristo cortado, texto sem contraste
+ *   contato          campo que não parece campo, mensagem do WhatsApp diferente do que está na tela
+ *   rodapé           nome que não vai de uma margem à outra, risco por cima do rosto, cena cortada pela folha clara
+ * Também vira o celular no meio da leitura e abre a página sem movimento, sem JavaScript, sem placa de vídeo, com a
+ * placa que cai no caminho, em aparelho lento, com um arquivo que não chega e com um que demora.
  *
  * Precisa do Playwright (já vem na sessão do Claude na nuvem). O site não depende deste arquivo.
  */
@@ -192,6 +198,8 @@ const leitura = (p, naTela = false) =>
       const s = getComputedStyle(e);
       return e.tagName === 'IMG' || s.backgroundImage.includes('url(') || +(s.backgroundColor.match(/[\d.]+/g)?.[3] ?? 1) > 0.5;
     };
+    // o desenho que o CSS põe com ::before ou ::after conta como o próprio dono: se ele vem antes do texto na pilha, está por cima
+    const pinta = (e) => ['::before', '::after'].some((d) => { const s = getComputedStyle(e, d); return s.content !== 'none' && s.position !== 'static' && s.backgroundImage !== 'none'; });
     const topo = document.querySelector('.topo').getBoundingClientRect().bottom;
     const curto = (e) => `"${e.textContent.trim().slice(0, 30)}"`;
     const saida = new Set();
@@ -220,8 +228,8 @@ const leitura = (p, naTela = false) =>
           const [x, y] = [l.left + l.width * parte, l.top + l.height / 2];
           if (x < 0 || y < topo || x >= innerWidth || y >= innerHeight) continue;
           const pilha = document.elementsFromPoint(x, y);
-          const cima = pilha.slice(0, Math.max(0, pilha.findIndex((q) => q === e || e.contains(q)))).find((q) => !q.contains(e) && tapa(q));
-          if (cima) saida.add(`texto coberto: ${curto(e)} atrás de ${cima.getAttribute('src') || cima.className || cima.tagName}`);
+          const cima = pilha.slice(0, Math.max(0, pilha.findIndex((q) => q === e || e.contains(q)))).find((q) => (q.contains(e) ? pinta(q) : tapa(q)));
+          if (cima) saida.add(`texto coberto: ${curto(e)} atrás ${cima.contains(e) ? 'do desenho ' : ''}de ${cima.getAttribute('src') || cima.className || cima.tagName}`);
         }
       }
     }
@@ -559,6 +567,106 @@ async function contorno(tela, pontos) {
     }, { parte, pontos });
     for (const a of achou) anota(a, `${nome}, .${parte}`);
   }
+  await p.context().close();
+}
+
+/** O pior contraste entre as linhas de texto que estão na tela e o que há de mais claro atrás delas. */
+async function contraste(p, seletor) {
+  const linhas = await p.evaluate((s) => [...document.querySelectorAll(s)].flatMap((e) => {
+    const regua = document.createRange();
+    regua.selectNodeContents(e);
+    return [...regua.getClientRects()].map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height, cor: getComputedStyle(e).color.match(/[\d.]+/g).slice(0, 3).map(Number), texto: e.textContent.trim().slice(0, 30) }));
+  }).filter((l) => l.w > 4 && l.y > document.querySelector('.topo').getBoundingClientRect().bottom && l.y + l.h < innerHeight), seletor);
+  const semLetras = await p.addStyleTag({ content: `${seletor}, ${seletor} * { color: transparent !important; text-decoration-color: transparent !important; }` });
+  const png = (await p.screenshot()).toString('base64');
+  await semLetras.evaluate((e) => e.remove());
+  return p.evaluate(async ({ png, linhas }) => {
+    const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const k = i.width / innerWidth;
+    const g = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }).getContext('2d', { willReadFrequently: true });
+    g.drawImage(i, 0, 0);
+    const brilho = (cor) => cor.reduce((s, v, q) => s + [0.2126, 0.7152, 0.0722][q] * (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
+    let pior = { valor: 21, texto: '' };
+    for (const l of linhas) {
+      const { data } = g.getImageData(Math.max(0, Math.round(l.x * k)), Math.round(l.y * k), Math.round(l.w * k), Math.round(l.h * k));
+      const atras = [];
+      for (let q = 0; q < data.length; q += 4) atras.push(brilho([data[q], data[q + 1], data[q + 2]]));
+      atras.sort((a, b) => a - b);
+      const [claro, escuro] = [brilho(l.cor), atras[Math.floor(atras.length * 0.99)]].sort((a, b) => b - a);
+      const valor = (claro + 0.05) / (escuro + 0.05);
+      if (valor < pior.valor) pior = { valor, texto: l.texto };
+    }
+    return { ...pior, linhas: linhas.length };
+  }, { png, linhas });
+}
+
+/** A paisagem do Sobre: chega, tem cidade e rio à vista, o Cristo aparece inteiro e o texto por cima dela continua fácil de ler. */
+async function paisagem(tela, calma) {
+  const nome = `paisagem${calma ? ' parada' : ''}, ${tela[0]}px`;
+  const p = await abre(nome, tela, calma ? { reducedMotion: 'reduce' } : {});
+  if (calma) await p.waitForTimeout(700);
+  else await comeca(p);
+  const alto = await p.$eval('.sobre', (e) => e.offsetHeight / innerHeight);
+  await vai(p, '.sobre', alto - 1);
+  const leTexto = async () => {
+    const { valor, texto, linhas } = await contraste(p, '.sobre-texto :is(h2, p:not(.elos), a)');
+    if (!linhas) anota('nenhuma linha do Sobre à vista junto com a paisagem', nome);
+    if (valor < 4.5) anota(`o texto do Sobre perde contraste em cima da paisagem (${valor.toFixed(1)}): "${texto}"`, nome);
+  };
+  if (calma) {
+    await p.waitForTimeout(500);
+    await foto(p, `${tela[0]}-paisagem-parada`);
+    await leTexto();
+    return p.context().close();
+  }
+  if (!(await p.waitForFunction(() => __teste.vale.pronto, null, { timeout: 15000 }).catch(() => null))) anota('a paisagem do Sobre não chegou', nome);
+  await anda(p, 6);
+  await foto(p, `${tela[0]}-paisagem`);
+  await leTexto();
+  for (const a of await p.evaluate(async () => {
+    const { vale, passo } = __teste;
+    const palco = document.querySelector('#palco');
+    const gl = palco.getContext('webgl2');
+    const k = palco.height / innerHeight;
+    const saida = [];
+    passo(0.001);
+    const cor = new Uint8Array(4 * palco.width * palco.height);
+    gl.readPixels(0, 0, palco.width, palco.height, gl.RGBA, gl.UNSIGNED_BYTE, cor);
+    const conta = (r, g, b) => [r, g, b].reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
+    const brilho = (x, y) => { const i = ((palco.height - 1 - Math.round(y * k)) * palco.width + Math.round(x * k)) * 4; return conta(cor[i], cor[i + 1], cor[i + 2]); };
+
+    // o Cristo inteiro, sem encostar no texto nem sair da tela para os lados
+    const base = vale.base - scrollY;
+    const c = { esq: vale.x - 0.2 * vale.escala, dir: vale.x + 0.2 * vale.escala, topo: base - 0.81 * vale.escala, pe: base - 0.42 * vale.escala };
+    if (c.esq < 0 || c.dir > innerWidth) saida.push('o Cristo sai da tela para o lado');
+    const regua = document.createRange();
+    regua.selectNodeContents(document.querySelector('.sobre-texto'));
+    if ([...regua.getClientRects()].some((r) => r.width && r.left < c.dir && r.right > c.esq && r.top < c.pe && r.bottom > c.topo)) saida.push('o Cristo encosta no texto do Sobre');
+
+    // as luzes da cidade, do lado direito do morro
+    let luzes = 0;
+    for (let y = Math.max(0, base - 0.4 * vale.escala); y < base - 1; y++) for (let x = Math.max(0, vale.x + 0.22 * vale.escala); x < innerWidth - 1; x++) luzes += brilho(x, y) > 0.3;
+    if (luzes < 60) saida.push(`quase não há luzes acesas na cidade (${luzes} pontos)`);
+
+    // o rio: a terceira faixa da imagem diz onde há água, e ali a cena tem de estar mais clara que a terra em volta
+    const { TERRA } = await import(new URL('js/vale.js', document.baseURI).href);
+    const faixas = await createImageBitmap(await (await fetch('img/vale-terra.webp')).blob());
+    const [L, A] = [700, 118];
+    const mapa = Object.assign(document.createElement('canvas'), { width: L, height: A }).getContext('2d');
+    mapa.drawImage(faixas, 0, faixas.height / 2, faixas.width, faixas.height / 4, 0, 0, L, A);
+    const { data } = mapa.getImageData(0, 0, L, A);
+    const [agua, terra] = [[], []];
+    for (let j = 0; j < A; j++) for (let i = 0; i < L; i++) {
+      const v = data[(j * L + i) * 4];
+      if (v > 15 && v < 200) continue; // a margem
+      const x = vale.x + (TERRA.x0 + ((i + 0.5) / L) * (TERRA.x1 - TERRA.x0)) * vale.escala;
+      const y = base - ((1 - (j + 0.5) / A) * TERRA.topo - 0.03) * vale.escala; // com a parte no fim da tela, a paisagem fica 0.03 abaixo
+      if (y > base - 0.24 * vale.escala && y < base - 2 && x > vale.x + 0.4 * vale.escala && x < Math.min(innerWidth - 1, vale.x + 0.62 * vale.escala)) (v > 15 ? agua : terra).push(brilho(x, y));
+    }
+    const meio = (l) => l.sort((a, b) => a - b)[l.length >> 1] ?? 0;
+    if (agua.length < 60 || meio(agua) < meio(terra) * 2) saida.push(`o rio não aparece (${agua.length} pontos de água, brilho ${meio(agua).toFixed(3)}, terra ${meio(terra).toFixed(3)})`);
+    return saida;
+  })) anota(a, nome);
   await p.context().close();
 }
 
@@ -923,7 +1031,6 @@ async function parada(nome, tela, opcoes, prepara, espera = 700) {
     l.filter((e) => { const s = getComputedStyle(e); return s.visibility === 'hidden' || !e.getBoundingClientRect().height || [e, ...function* (q) { while ((q = q.parentElement)) yield q; }(e)].some((q) => +getComputedStyle(q).opacity < 0.05); }).map((e) => e.textContent.trim().slice(0, 40)),
   );
   for (const t of some) anota(`título escondido: "${t}"`, nome);
-  await vazias(p, nome);
   // o campo do contato só aparece onde ele funciona
   const { campo, ligou } = await p.evaluate(() => ({ campo: document.querySelector('#tarefa').offsetHeight > 0, ligou: document.querySelector('.rodape [data-zap]').search !== '' }));
   if (ligou && !campo) anota('o campo do contato sumiu', nome);
@@ -932,6 +1039,7 @@ async function parada(nome, tela, opcoes, prepara, espera = 700) {
     if (!(await p.$eval('.contato .botao', (a) => decodeURIComponent(a.href).includes('digito nota por nota')))) anota('o campo aparece, mas o que a pessoa escrever nele não vai para o WhatsApp', nome);
     await p.fill('#tarefa', '');
   }
+  await vazias(p, nome, async () => { for (const s of await leitura(p, true)) anota(s, nome); });
   await fim(p, nome, false);
   if (fotos) await p.screenshot({ path: join(fotos, `${nome.replace(/\W+/g, '-')}.png`), fullPage: true });
   await p.context().close();
@@ -965,6 +1073,8 @@ if (lido) {
     ...[[320, 568], [360, 640], [390, 844], [430, 932], [640, 360], [844, 390], [1440, 900]].map((t) => [`recado ${t[0]}px`, () => recado(t, lido.numero)]),
     ...[[390, 844], [1440, 900]].map((t) => [`recado sem movimento ${t[0]}px`, () => recado(t, lido.numero, true)]),
     ...[[390, 844], [820, 1180], [844, 390], [1024, 768], [1440, 900]].map((t) => [`rosto ${t[0]}px`, () => rosto(t)]),
+    ...[[320, 568], [390, 844], [534, 858], [820, 1180], [844, 390], [1024, 768], [1440, 900], [1920, 1080]].map((t) => [`paisagem ${t[0]}px`, () => paisagem(t)]),
+    ...[[390, 844], [844, 390], [1024, 768], [1280, 720], [1440, 900]].map((t) => [`paisagem parada ${t[0]}px`, () => paisagem(t, true)]),
     ...[[[390, 844], 3], [[844, 390], 3], [[1440, 900], 1]].map(([t, pontos]) => [`contorno ${t[0]}px`, () => contorno(t, pontos)]),
     ...[[390, 844], [1440, 900]].flatMap((t) => [
       [`sem movimento ${t[0]}px`, () => parada(`sem movimento, ${t[0]}px`, t, { reducedMotion: 'reduce' })],
