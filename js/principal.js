@@ -8,6 +8,7 @@ import { Papeis } from './papeis.js';
 import { Divine, Previa, Titulo } from './projetos.js';
 import { Esteira } from './esteira.js';
 import { Folha } from './folha.js';
+import { Gesto } from './gesto.js';
 import { Rodape } from './rodape.js';
 import { Fluxo, Lampada, Quadro, RaioX } from './servicos.js';
 import { Exemplos, Tarefa } from './tarefa.js';
@@ -67,9 +68,9 @@ async function comeca() {
   const linhaLuz = $('.linha-luz');
   const partes = [new Fluxo(), new Quadro(), new RaioX(), new Conta(), new Titulo(), new Divine(), new Previa(), new Esteira(), new Exemplos(tarefa), new Rodape(), ...$$('.servicos, .projetos').map((s) => new Lampada(s))];
   partes.push(new Folha($('.conta'), $('.servicos'), '.servico > *'), new Folha($('.rodape'), $('.contato'), '.contato-texto > *', () => contato.peito));
-  riscos('.servico .antes');
-  entradas();
+  const aVista = [riscos('.servico .antes'), entradas()];
   mouse();
+  const gesto = new Gesto();
 
   // o aparelho não acompanhou, ou a placa de vídeo caiu: os desenhos parados assumem e o resto da página continua
   const desliga = () => {
@@ -82,6 +83,7 @@ async function comeca() {
     raiz.classList.add('sem-palco');
     papeis.solta();
     if (lendo) scrollBy({ top: lendo.getBoundingClientRect().top - antes, behavior: 'instant' });
+    gesto.refaz();
   };
   const ritmo = palco.ritmo(desliga);
   for (const t of [tela, vale.tela])
@@ -121,14 +123,20 @@ async function comeca() {
 
   let antes = performance.now();
   let rolou = -9;
+  let parada = true;
   const quadro = (agora) => {
     const dt = prende((agora - antes) / 1000, 0.001, 0.25);
     antes = agora;
     estado.tempo += dt; // o relógio da cena é o de verdade: aparelho lento vê menos quadros, mas não espera mais pelo título
     estado.dt = Math.min(dt, 0.05); // o que é empurrado aos poucos (molas, mouse) anda em passos curtos, para não dar salto
-    // a página anda antes de o quadro novo aparecer: parada, um toque na rodinha; em movimento, bem mais
-    if (scrollY !== estado.rolagem) rolou = estado.tempo;
-    estado.folga = estado.tempo - rolou < 0.5 ? Math.max(120, innerHeight * 0.3) : 120;
+    gesto.quadro(dt, capa.inicio !== null && estado.tempo - capa.inicio > 2.9);
+    // rolando com a mão, a página anda antes de o quadro novo aparecer: parada, um toque na rodinha; em movimento, bem mais
+    if (scrollY !== estado.rolagem) [rolou, parada] = [estado.tempo, false];
+    else if (!parada && estado.tempo - rolou > 0.1) {
+      parada = true;
+      for (const mostra of aVista) mostra(); // a página parou: o que ficou na borda de baixo também aparece
+    }
+    estado.folga = estado.tempo - rolou < 0.5 && !gesto.indo ? Math.max(120, innerHeight * 0.3) : 120;
     estado.rolagem = scrollY;
     if (estado.semPalco) estado.semDesenho = true;
     if (estado.mouse.ativo && estado.tempo - estado.mouse.quando > (estado.mouse.fino ? 9 : 2.6)) estado.mouse.ativo = false;
@@ -155,7 +163,7 @@ async function comeca() {
     requestAnimationFrame(quadro);
   };
   // só na máquina de quem desenvolve: anda um tempo exato e desenha
-  if (location.hostname === '127.0.0.1') window.__teste = { estado, capa, papeis, partes, vale, contato, nitidez: palco.muda, passo: (s, n = 1) => { estado.parado = true; for (let i = 0; i < n; i++) { antes = 0; quadro(s * 1000); } } };
+  if (location.hostname === '127.0.0.1') window.__teste = { estado, capa, papeis, partes, gesto, vale, contato, nitidez: palco.muda, passo: (s, n = 1) => { estado.parado = true; for (let i = 0; i < n; i++) { antes = 0; quadro(s * 1000); } } };
   requestAnimationFrame(quadro);
 }
 
@@ -164,6 +172,7 @@ function semMovimento() {
   raiz.className = 'calmo';
   new Quadro(true);
   new Conta(true);
+  new Gesto(true);
 }
 
 botoesZap();

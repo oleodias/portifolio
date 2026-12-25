@@ -48,6 +48,8 @@ const ESTREITO = [
   { x: 0.54, gira: 3, fundo: 1.4 },
 ];
 const CLIQUE = 0.27;
+/** Os dois momentos da cena em que tudo está no lugar (0 a 1): antes de a mão aparecer e com os slides prontos. */
+export const MOMENTOS = [[0, 0.03], [CLIQUE + 0.47, 1]];
 
 export class Divine {
   constructor() {

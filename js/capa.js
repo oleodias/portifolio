@@ -19,7 +19,7 @@ export class Capa {
     this.textos = $('.capa-textos');
     this.frase = $('.frase');
     this.risco = $('.risco');
-    this.lado = [...$$('.lado > *'), $('.local'), $('.convite')];
+    this.lado = [...$$('.lado > *'), $('.local')];
     this.olhar = new Olhar();
     this.sol = [0.3, 1.3];
     this.t = 0;

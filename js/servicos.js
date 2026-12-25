@@ -190,7 +190,8 @@ export class Quadro {
     if (!this.tela.sim) return;
     const r = this.el.getBoundingClientRect();
     const meio = (r.top + r.height / 2) / innerHeight;
-    const p = faixa(meio, 0.86, 0.5);
+    const cabe = 1 - (r.height / 2 + 84) / innerHeight; // onde o quadro já aparece inteiro, sem o botão "Continuar" na frente
+    const p = faixa(meio, 0.86, prende(cabe, 0.5, 0.8));
     this.filas.forEach((f, i) => {
       const virou = p > 0.12 + (i / this.filas.length) * 0.82;
       // passar o mouse mostra como era antes

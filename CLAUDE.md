@@ -18,6 +18,7 @@ Não desfazer sem ele pedir.
 - **O campo do contato mostra que ali se digita:** uma barrinha pisca no início da linha e um exemplo se escreve ao lado. O que a pessoa vê na tela é o que chega ao WhatsApp.
 - **Sobre:** a paisagem é Encantado de verdade: o relevo, o rio Taquari e as ruas saem do mapa. O Cristo Protetor aparece de costas, iluminado, como quem está no morro vê o sol nascer. Nenhuma frase embaixo dela.
 - **A faixa de ferramentas não reage à rolagem:** as palavras andam devagar, sempre no mesmo passo.
+- **Fácil para quem não é da área: um gesto, uma cena.** Um giro da rodinha, a tecla Page Down ou o botão "Continuar" passam uma cena inteira, com a animação no caminho. A página não anda sem a pessoa pedir.
 - **O risco é a assinatura do site:** o que era manual aparece riscado e, embaixo, como fica.
 - **Rodapé:** "Leonardo Dias" de uma margem à outra, com os links e só informação verdadeira.
 - **Sem jeito de modelo pronto:** nada de frase de efeito, etiqueta em maiúsculas em cima dos títulos ou numeração 01, 02, 03.
@@ -36,6 +37,10 @@ A classe do `<html>` diz em que estado a página está:
 | `sem-palco` | O aparelho não acompanhou ou a placa de vídeo caiu: os desenhos parados assumem, a papelada encolhe e o resto continua animado. |
 | `desliza` | Os links do menu podem deslizar. Entra depois de carregar, para o link direto (`…/#contato`) já abrir no lugar. |
 
+- **Paradas** (`js/paradas.js`): são calculadas a cada gesto, pelo que cabe inteiro na tela. Não há altura escrita à mão. Parte nova entra na lista "a página, de cima para baixo"; se ela ficar presa na tela, entra também em `PRESAS`, com os momentos em que o texto está inteiro. A cena que não cabe entre o topo e o botão vira duas paradas: para evitar isso, aperte as medidas dela nos `@media` de tela baixa do `css/estilo.css`.
+- **Passagem** (`js/gesto.js`): no toque, quem rola é o dedo, e o arquivo só termina a cena presa que ficou pela metade. Barra de rolagem, setas, Tab, links e Ctrl com a rodinha são do navegador e sempre vencem. Se o desenho das cenas parar, a rodinha volta a ser dele.
+- **Botão "Continuar":** laranja, para não parecer o do WhatsApp. Some no contato, onde pareceria o botão de mandar, e com o celular deitado, onde cobriria o texto. Nasce escondido e aparece quando o `js/gesto.js` liga.
+- **Página que parou:** o que está à vista termina de entrar e de ser riscado, mesmo na borda de baixo (`entradas()` e `riscos()`, em `js/texto.js`).
 - **Uma ou duas colunas:** a regra está em `umaColuna()`, em `js/util.js`, e nos `@media` do `css/estilo.css`. Mudou em um, mude no outro.
 - **Desenho que anda com o texto mora dentro da página.** O navegador rola a página na hora, e a cena só é desenhada de novo um instante depois: em uma tela presa na janela ela chega atrasada, e a página parece tremer. Por isso a paisagem fica dentro do Sobre, e o `#palco` se muda para o contato (`mora()`, em `js/palco.js`).
 - **O que passa na frente de uma cena é 99,8% opaco** (a tela da paisagem e o rodapé). Sem placa de vídeo, o Chrome corta a cena que está atrás de algo totalmente opaco.

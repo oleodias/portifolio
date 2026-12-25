@@ -6,6 +6,8 @@ import { $, $$, amortece, faixa, mistura, prende, sorteio, suave, vaiVem } from 
 const PASSO_X = 0.6;
 const PASSO_Z = 0.86;
 const COLUNAS = 21;
+/** Quando cada texto entra e sai, no andar da cena (0 a 1): começa a entrar, está inteiro, começa a sair, saiu. O último fica. */
+export const JANELAS = [[0.045, 0.1, 0.27, 0.33], [0.545, 0.61, 0.76, 0.82], [0.9, 0.96, 1, 2]];
 
 const V = `
 layout(location=0) in vec2 aCanto;
@@ -65,7 +67,7 @@ void main(){
 
 const F = `
 in vec2 vFolha; in vec3 vPos, vN; in float vBorra, vTipo, vSemente; out vec4 cor;
-uniform vec3 uLuz, uCorLuz, uFundoLuz; uniform float uForcaLuz, uForcaFundo, uClaro, uTexto, uOrdemF, uPulso, uForcaPulso; uniform vec2 uTela, uMeioTexto; uniform vec3 uOlho;
+uniform vec3 uLuz, uCorLuz, uFundoLuz; uniform float uForcaLuz, uForcaFundo, uClaro, uTexto, uOrdemF, uPulso, uForcaPulso; uniform vec2 uTela, uMeioTexto, uMeiaTexto; uniform vec3 uOlho;
 float sorteia(float n){ return fract(sin(n * 127.1 + vSemente) * 43758.5453); }
 float faixaL(float v, float a, float b, float s){ return smoothstep(a - s, a + s, v) - smoothstep(b - s, b + s, v); }
 void main(){
@@ -126,9 +128,9 @@ void main(){
   vec3 c = papel * (luz + vec3(.05, .022, .012)) * nevoa;
   c += vec3(1., .3, .03) * (1. - nevoa) * uForcaFundo * uOrdemF * .5;
 
-  // folhas passam mais escuras atrás do texto
-  vec2 q = (gl_FragCoord.xy / uTela - uMeioTexto) * vec2(1.05, 1.7);
-  c *= mix(1., smoothstep(.12, .62, length(q)) * .92 + .08, uTexto);
+  // folhas passam mais escuras atrás do texto: 1 é a borda dele
+  vec2 q = (gl_FragCoord.xy / uTela - uMeioTexto) / uMeiaTexto;
+  c *= mix(1., smoothstep(.6, 1.9, sqrt(length(q * q))) * .92 + .08, uTexto);
   c *= uClaro * mix(1., .62, step(.02, vBorra));
   c = c / (1. + max(max(c.r, c.g), c.b) * .18);
   cor = vec4(c * a, a);
@@ -202,6 +204,17 @@ export class Papeis {
     this.topo = this.secao.offsetTop;
     this.altura = this.secao.offsetHeight - this.h;
     this.fim = this.topo + this.secao.offsetHeight;
+    // onde fica o primeiro texto, em partes da tela: meio e metade do tamanho (na placa de vídeo, a altura conta de baixo para cima)
+    const [passo] = this.passos;
+    const cima = passo.getBoundingClientRect().top;
+    const regua = document.createRange();
+    const linhas = [...passo.children].flatMap((e) => {
+      regua.selectNodeContents(e);
+      return [...regua.getClientRects()];
+    });
+    const [de, ate] = [Math.min(...linhas.map((r) => r.top)) - cima, Math.max(...linhas.map((r) => r.bottom)) - cima];
+    this.meio = [0.5, 1 - (de + ate) / 2 / this.h];
+    this.meia = [Math.max(...linhas.map((r) => r.width)) / 2 / this.w, (ate - de) / 2 / this.h];
   }
 
   /** Enquanto true, há algo desta cena na tela. */
@@ -272,7 +285,8 @@ export class Papeis {
     gl.uniform1f(u.uClaro, suave(faixa(p, 0.0, 0.07)) * (1 - faixa(linha, 0.82, 1)));
     gl.uniform1f(u.uTexto, faixa(p, 0.04, 0.09) * (1 - faixa(p, 0.28, 0.38)));
     gl.uniform2f(u.uTela, largura, altura);
-    gl.uniform2f(u.uMeioTexto, 0.5, 0.47);
+    gl.uniform2f(u.uMeioTexto, ...this.meio);
+    gl.uniform2f(u.uMeiaTexto, ...this.meia);
     gl.bindVertexArray(this.vao);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
@@ -309,9 +323,8 @@ export class Papeis {
   }
 
   #textos(p) {
-    const janelas = [[0.045, 0.1, 0.27, 0.33], [0.545, 0.61, 0.76, 0.82], [0.9, 0.96, 2, 3]];
     this.passos.forEach((el, i) => {
-      const [a, b, c, d] = janelas[i];
+      const [a, b, c, d] = JANELAS[i];
       const entra = faixa(p, a, b);
       const sai = faixa(p, c, d);
       const v = entra * (1 - sai);

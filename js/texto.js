@@ -66,15 +66,15 @@ export function marcaEntradas() {
   grupo('.lista a, .linha-projeto', 0.12, 0);
 }
 
-/** Esconde pouco antes de entrar na tela e solta quando entra. */
+/** Esconde pouco antes de entrar na tela e solta quando entra. Devolve quem solta tudo o que está à vista, para quando a página para. */
 export function entradas() {
+  const mostra = (e) => {
+    e.classList.remove('pronta');
+    solta.unobserve(e);
+  };
   const solta = new IntersectionObserver(
     (es) => {
-      for (const e of es)
-        if (e.isIntersecting) {
-          e.target.classList.remove('pronta');
-          solta.unobserve(e.target);
-        }
+      for (const e of es) if (e.isIntersecting) mostra(e.target);
     },
     { rootMargin: '0px 0px -12% 0px' },
   );
@@ -96,19 +96,27 @@ export function entradas() {
     { rootMargin: '0px 0px 45% 0px' },
   );
   for (const e of $$('[data-entra]')) arma.observe(e);
+  return () => {
+    // quem espera fica um pouco abaixo do próprio lugar
+    for (const e of $$('.pronta')) if (e.getBoundingClientRect().top < innerHeight + 40) mostra(e);
+  };
 }
 
-/** O risco passa quando o texto chega ao meio da tela. */
+/** O risco passa quando o texto chega ao meio da tela. Devolve quem risca tudo o que está à vista, para quando a página para. */
 export function riscos(escolha) {
+  const risca = (e) => {
+    e.classList.add('riscado');
+    olho.unobserve(e);
+  };
   const olho = new IntersectionObserver(
     (es) => {
-      for (const e of es)
-        if (e.isIntersecting) {
-          e.target.classList.add('riscado');
-          olho.unobserve(e.target);
-        }
+      for (const e of es) if (e.isIntersecting) risca(e.target);
     },
     { rootMargin: '0px 0px -34% 0px', threshold: 0.6 },
   );
-  for (const e of $$(escolha)) olho.observe(e);
+  const todos = $$(escolha);
+  for (const e of todos) olho.observe(e);
+  return () => {
+    for (const e of todos) if (!e.classList.contains('riscado') && e.getBoundingClientRect().bottom < innerHeight) risca(e);
+  };
 }

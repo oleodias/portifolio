@@ -8,6 +8,8 @@
  *   página inteira   arquivo que falta ou sobra, erro no console, pedido a outro site, rolagem lateral, tela sem nada
  *                    para ler, texto cortado, espremido no botão, coberto ou por cima de outro, área de toque pequena
  *   topo e links     topo que se mexe sozinho, menu ou link direto que para no lugar errado
+ *   cenas            gesto que não passa uma cena inteira ou pula alguma, texto que nunca aparece inteiro em uma parada
+ *                    ou que não se lê por cima das folhas, página que não obedece quando a pessoa muda de ideia no caminho
  *   silhueta         rosto que muda de formato quando a cabeça segue o mouse, contorno menos nítido no celular
  *   conta das horas  conta errada, pilhas de papel cortadas, que pulam, que somem ou que empurram a página
  *   paisagem         imagem que não chega, cidade apagada, rio que não aparece, Cristo cortado, texto sem contraste
@@ -15,7 +17,7 @@
  *   contato          campo que não parece campo, mensagem do WhatsApp diferente do que está na tela, cena cortada
  *   rodapé           nome que não vai de uma margem à outra, risco por cima do rosto
  * Também vira o celular no meio da leitura e abre a página sem movimento, sem JavaScript, sem placa de vídeo, com a
- * placa que cai no caminho, em aparelho lento, com um arquivo que não chega e com um que demora.
+ * placa que cai no caminho, em aparelho lento, com um arquivo que não chega, com um que demora e com um que tem defeito.
  *
  * Precisa do Playwright (já vem na sessão do Claude na nuvem). O site não depende deste arquivo.
  */
@@ -127,7 +129,7 @@ async function abre(nome, [w, h], opcoes = {}, prepara, { parte = '', ate = 'loa
   const contexto = await navegador.newContext({ viewport: { width: w, height: h }, isMobile: celular, hasTouch: celular, ...opcoes });
   const p = await contexto.newPage();
   const espera = { falha: false }; // quando a falha é de propósito, não é problema
-  p.on('pageerror', (e) => anota(`erro no JavaScript: ${e.message}`, nome));
+  p.on('pageerror', (e) => espera.falha || anota(`erro no JavaScript: ${e.message}`, nome));
   p.on('console', (m) => {
     if (m.type() !== 'error' && m.type() !== 'warning') return;
     if (/GPU stall|ReadPixels|software WebGL|CONTEXT_LOST/i.test(m.text()) || espera.falha) return; // aviso da placa de vídeo simulada
@@ -188,7 +190,7 @@ const sobras = (p) =>
     return [...new Set(saida)].slice(0, 6);
   });
 
-/** O que atrapalha a leitura: texto por cima de texto, atrás de uma imagem ou cortado. */
+/** O que atrapalha a leitura: texto por cima de texto, atrás de uma imagem ou cortado. O botão Continuar fica com a prova das cenas. */
 const leitura = (p, naTela = false) =>
   p.evaluate((naTela) => {
     const solta = document.head.appendChild(document.createElement('style'));
@@ -229,7 +231,7 @@ const leitura = (p, naTela = false) =>
           const [x, y] = [l.left + l.width * parte, l.top + l.height / 2];
           if (x < 0 || y < topo || x >= innerWidth || y >= innerHeight) continue;
           const pilha = document.elementsFromPoint(x, y);
-          const cima = pilha.slice(0, Math.max(0, pilha.findIndex((q) => q === e || e.contains(q)))).find((q) => (q.contains(e) ? pinta(q) : tapa(q)));
+          const cima = pilha.slice(0, Math.max(0, pilha.findIndex((q) => q === e || e.contains(q)))).find((q) => (q.contains(e) ? pinta(q) : !q.closest('.continua') && tapa(q)));
           if (cima) saida.add(`texto coberto: ${curto(e)} atrás ${cima.contains(e) ? 'do desenho ' : ''}de ${cima.getAttribute('src') || cima.className || cima.tagName}`);
         }
       }
@@ -754,6 +756,232 @@ async function rolagem(tela) {
   await p.context().close();
 }
 
+/**
+ * Um gesto passa uma cena inteira: a rodinha, a tecla de página ou o botão Continuar. Do começo ao fim, todo texto tem de aparecer
+ * inteiro em alguma parada, sem o botão na frente. modo: '', 'sem movimento' ou 'sem palco' (a placa de vídeo cai logo na capa).
+ */
+async function cenas(tela, modo = '') {
+  const nome = `cenas${modo && ` ${modo}`}, ${tela[0]}px`;
+  const calma = modo === 'sem movimento';
+  const deitado = tela[1] <= 500; // ali não há lugar para o botão
+  const pequena = tela[0] <= 900 && tela[1] < 800; // celular baixo: o texto que vem depois pode apontar embaixo do botão
+  const naMao = tela[0] <= 500 || deitado || tela[0] === 820; // celular e tablet: quem rola é o dedo
+  const p = await abre(nome, tela, { ...(naMao && { hasTouch: true }), ...(calma && { reducedMotion: 'reduce' }) });
+  if (calma) await p.waitForTimeout(700);
+  else await comeca(p);
+  if (modo === 'sem palco') {
+    await p.$eval('#palco', (c) => c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await p.waitForTimeout(300);
+  }
+  const onde = () => p.evaluate(() => Math.round(scrollY));
+  /** Espera a página parar e diz onde ela ficou. */
+  const parou = async () => {
+    for (let antes = null, i = 0; i < 9; i++) {
+      if (calma) await p.waitForTimeout(80);
+      else await anda(p, 1);
+      const agora = await onde();
+      if (agora === antes) break;
+      antes = agora;
+    }
+    if (!calma) await assenta(p);
+    return onde();
+  };
+  /** Gira a rodinha: a força de cada giro, em px, e a pausa entre eles, em ms. Antes, espera o gesto anterior acabar. */
+  const roda = async (forcas, pausa = 0) => {
+    await p.waitForTimeout(280);
+    if (!calma) await p.evaluate(() => __teste.passo(0.001));
+    for (const f of forcas) {
+      await p.mouse.wheel(0, f);
+      if (pausa) await p.waitForTimeout(pausa);
+    }
+    await p.waitForTimeout(60);
+  };
+  const dedos = [2, 7, 16, 29, 41, 46, 43, 38, 33, 28, 24, 20, 17, 14, 12, 10, 8, 7, 5, 4, 3, 2, 1, 1]; // dois dedos no notebook: a força sobe e vai morrendo
+  const gestos = {
+    'um giro da rodinha': () => roda([100]),
+    'uma rodada da rodinha': () => roda([100, 100, 100, 100, 100], 40),
+    'dois dedos no notebook': () => roda(dedos, 8),
+    'a tecla Page Down': () => p.keyboard.press('PageDown'),
+    'a barra de espaço': () => p.keyboard.press('Space'),
+    ...(!deitado && { 'o botão Continuar': () => p.click('.continua', { timeout: 3000 }) }),
+  };
+  /** O que se vê nesta parada: guarda os textos e as figuras que apareceram inteiros e diz como estão o botão e os riscos. */
+  const olha = () =>
+    p.evaluate(() => {
+      const some = (e) => { let v = 1; for (; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.visibility === 'hidden') return true; v *= +s.opacity; } return v < 0.9; };
+      const cima = Math.max(0, document.querySelector('.topo').getBoundingClientRect().bottom - 6); // a faixa do topo acaba um pouco antes
+      const continua = document.querySelector('.continua');
+      const b = continua?.offsetHeight && !some(continua) ? continua.getBoundingClientRect() : null;
+      const vistos = (window.__vistos ??= new Set());
+      const [tapados, semRisco] = [[], []];
+      const curto = (e) => e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30);
+      const regua = document.createRange();
+      for (const e of document.querySelectorAll(':is(main, footer) :is(h1, h2, h3, p, label, figcaption, .botao, .elo, .peca, .fila), footer li')) {
+        if (e.closest('[aria-hidden="true"], .previa, .esteira') || (e.closest('.demo') && !e.matches('.peca, .fila, figcaption')) || getComputedStyle(e).clipPath === 'inset(50%)' || some(e)) continue;
+        regua.selectNodeContents(e);
+        const caixa = e.getBoundingClientRect(); // na letra dos títulos, a linha é mais alta do que o desenho dela
+        const linhas = (e.matches('.peca, .fila, .botao') ? [caixa] : [...regua.getClientRects()]).filter((r) => r.width > 3).map((r) => ({ x0: r.left, x1: r.right, y0: Math.max(r.top, caixa.top), y1: Math.min(r.bottom, caixa.bottom) })).filter((r) => r.y1 - r.y0 > 3);
+        if (!linhas.length) continue;
+        const tapa = b && linhas.some((r) => r.x0 < b.right && r.x1 > b.left && r.y0 < b.bottom && r.y1 > b.top && Math.min(r.y1, innerHeight) - r.y0 > 8);
+        if (tapa && !e.closest('.demo')) tapados.push(curto(e)); // um pedaço de demonstração pode passar atrás dele
+        if (tapa || linhas.some((r) => r.y0 < cima || r.y1 > innerHeight)) continue;
+        vistos.add(e);
+        if (e.matches('.servico .antes:not(.riscado)')) semRisco.push(curto(e));
+      }
+      for (const e of document.querySelectorAll('main img, .vale canvas, .pilhas canvas')) {
+        const r = e.getBoundingClientRect();
+        if (r.height > 3 && !some(e) && Math.min(r.bottom, innerHeight) - Math.max(r.top, cima) > 0.8 * Math.min(r.height, innerHeight - cima)) vistos.add(e);
+      }
+      const { top } = document.querySelector('.contato').getBoundingClientRect();
+      return { tapados, semRisco, botao: b && { h: Math.round(b.height), nome: continua.textContent.trim() }, noFim: scrollY + innerHeight > document.documentElement.scrollHeight - 3, contato: top < innerHeight * 0.5 };
+    });
+
+  const quais = Object.keys(gestos);
+  const paradas = [];
+  for (let i = 0; i < 60; i++) {
+    const aqui = paradas.length ? await onde() : await parou();
+    paradas.push(aqui);
+    const v = await olha();
+    await foto(p, `cenas-${modo && `${modo.replace(' ', '-')}-`}${tela[0]}-${String(i).padStart(2, '0')}`);
+    if (!pequena) for (const t of v.tapados) anota(`o botão Continuar fica por cima de "${t}"`, `${nome}, parada ${i}`);
+    if (!calma) for (const t of v.semRisco) anota(`a página para e o risco não passa em "${t}"`, `${nome}, parada ${i}`);
+    if (deitado ? v.botao : v.contato === !!v.botao) anota(deitado ? 'com o celular deitado, o botão Continuar cobre o texto' : v.contato ? 'o botão Continuar aparece ao lado do campo de escrever, e parece o botão de mandar' : 'falta o botão Continuar', `${nome}, parada ${i}`);
+    else if (v.botao && (v.botao.h < 44 || v.botao.nome !== 'Continuar')) anota(`o botão Continuar está com ${v.botao.h}px de altura (mínimo 44) e diz "${v.botao.nome}"`, nome);
+    if (!modo && i > 0 && i < 4) {
+      // na papelada, a frase fica parada por cima das folhas. Na primeira cena elas voam: olha em três momentos
+      for (let vez = i === 1 ? 3 : 1; vez > 0; vez--) {
+        const { valor, texto } = await contraste(p, `.passo:nth-child(${i}) :is(h2, p)`);
+        if (valor < 4.5) anota(`contraste ${valor.toFixed(1)}:1 (mínimo 4,5) em "${texto}", por cima das folhas`, `${nome}, parada ${i}`);
+        if (vez > 1) await anda(p, 1);
+      }
+    }
+    if (v.noFim) break;
+    // no celular e na página parada, quem passa é o botão. O contato não tem botão: dali em diante é a tecla
+    const gesto = v.contato ? 'a tecla Page Down' : tela[0] <= 500 || calma ? 'o botão Continuar' : quais[i % quais.length];
+    if (calma && v.contato) break;
+    await gestos[gesto]().catch(() => {});
+    const depois = await parou();
+    if (depois - aqui < Math.max(40, tela[1] * 0.08)) { // por tão pouco, parece que o gesto falhou
+      anota(`um gesto não passa de cena: com ${gesto}, a página andou ${depois - aqui}px`, `${nome}, parada ${i}`);
+      break;
+    }
+  }
+  const passos = paradas.length - 1;
+  const cabe = deitado ? 30 : tela[0] > 900 ? 16 : pequena ? 26 : 20;
+  if (passos > cabe) anota(`são ${passos} gestos para chegar ao fim (o combinado é até ${cabe})`, nome);
+  const nunca = await p.evaluate(() =>
+    [...document.querySelectorAll('main :is(h1, h2, h3, p, label, figcaption, .botao, .elo, .peca, .fila), main img, .vale canvas, .pilhas canvas')]
+      .filter((e) => e.offsetHeight && !e.closest('[aria-hidden="true"], .previa, .esteira') && !(e.closest('.demo') && !e.matches('.peca, .fila, figcaption, img')) && getComputedStyle(e).clipPath !== 'inset(50%)' && !window.__vistos.has(e))
+      .map((e) => e.getAttribute('src') ?? (e.textContent.trim().replace(/\s+/g, ' ').slice(0, 40) || e.tagName)),
+  );
+  for (const t of nunca) anota(`nunca aparece inteiro em uma parada: "${t}"`, nome);
+
+  if (!modo && passos > 3) {
+    // de volta, gesto por gesto, passa pelas mesmas paradas
+    for (const certo of paradas.slice(0, -1).reverse()) {
+      if (tela[0] <= 500) await p.keyboard.press('PageUp');
+      else await roda([-100]);
+      const aqui = await parou();
+      if (Math.abs(aqui - certo) > 3) {
+        anota('subindo, a página para em outros lugares', `${nome}: ${aqui}px em vez de ${certo}px`);
+        break;
+      }
+    }
+  }
+  if (modo || passos < 4) return p.context().close();
+
+  const poe = async (y) => { await p.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y); await anda(p, 0.5); };
+  if (!naMao) {
+    // giros soltos, um atrás do outro: enquanto a página anda, eles não pulam cenas
+    await poe(paradas[4]);
+    for (let i = 0; i < 3; i++) { await roda([100]); await p.waitForTimeout(240); await anda(p, 0.1); }
+    let aqui = await parou();
+    if (Math.abs(aqui - paradas[5]) > 3) anota('três giros seguidos da rodinha pulam uma cena', nome);
+    // desistiu no meio: volta para onde estava
+    await poe(paradas[4]);
+    await roda([100]);
+    await anda(p, 0.4);
+    await roda([-100]);
+    aqui = await parou();
+    if (Math.abs(aqui - paradas[4]) > 3) anota('quem desiste no meio do caminho não volta para a cena em que estava', nome);
+    // a barra de rolagem manda: a página não briga com ela
+    await poe(paradas[4]);
+    await roda([100]);
+    await anda(p, 0.3);
+    const longe = paradas[4] + Math.round((paradas[5] - paradas[4]) * 0.8);
+    await p.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), longe);
+    aqui = await parou();
+    if (Math.abs(aqui - longe) > 3) anota('a página continua andando sozinha depois que a pessoa a pôs em outro lugar', nome);
+    // zoom com Ctrl, rolagem para o lado e página travada: a rodinha é do navegador
+    const livre = (opcoes) => p.evaluate((o) => { const e = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true, ...o }); document.body.dispatchEvent(e); return !e.defaultPrevented; }, opcoes);
+    await anda(p, 0.1);
+    if (!(await livre({ ctrlKey: true }))) anota('o zoom com Ctrl e a rodinha não funciona', nome);
+    if (!(await livre({ deltaX: 300 }))) anota('a rolagem para o lado não funciona', nome);
+    await p.waitForTimeout(1500);
+    if (!(await livre({}))) anota('se o desenho das cenas parar, a rodinha para junto', nome);
+  } else {
+    // no toque a página rola com o dedo. A cena presa na tela que ficou pela metade termina sozinha
+    const toque = await p.context().newCDPSession(p);
+    const dedo = (type, y) => toque.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: tela[0] / 2, y }] });
+    const desliza = async (px) => {
+      const y = tela[1] / 2 + px / 2;
+      await dedo('touchStart', y);
+      for (let i = 1; i <= 10; i++) { await dedo('touchMove', y - (px * i) / 10); await p.waitForTimeout(12); }
+      await dedo('touchEnd');
+      // depois do dedo a página ainda corre um pouco, no tempo de verdade: espera ela parar
+      for (let antes = -1, igual = 0; igual < 4; ) { const y = await onde(); igual = y === antes ? igual + 1 : 0; antes = y; await p.waitForTimeout(80); }
+      await anda(p, 0.05);
+      await p.waitForTimeout(180);
+    };
+    for (const [parte, i, sentido] of [['a capa', 0, 1], ['a papelada', 1, 1], ['a papelada, voltando', 2, -1]]) {
+      await poe(paradas[i]);
+      const inteira = Math.abs(paradas[i + sentido] - paradas[i]);
+      await desliza(sentido * Math.round(Math.min(inteira * 0.5, tela[1] * 0.42)));
+      const aqui = await parou();
+      if (Math.abs(aqui - paradas[i + sentido]) > 3) anota('no toque, a cena fica parada pela metade', `${nome}, ${parte}: ${aqui}px em vez de ${paradas[i + sentido]}px`);
+    }
+    // e com o dedo na tela ela não se mexe sozinha
+    await poe(paradas[0]);
+    await p.evaluate(() => dispatchEvent(new TouchEvent('touchstart', { touches: [new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: 400 })] })));
+    await p.evaluate(() => scrollBy({ top: innerHeight * 0.5, behavior: 'instant' }));
+    const antes = await onde();
+    if (Math.abs((await parou()) - antes) > 1) anota('a página anda sozinha com o dedo ainda na tela', nome);
+  }
+  await p.context().close();
+}
+
+/** A página está andando sozinha e a pessoa faz outra coisa: vale o que ela pediu por último. */
+async function desvio() {
+  const nome = 'desvio no meio do caminho';
+  const p = await abre(nome, [1440, 900]);
+  await comeca(p);
+  /** Sai da capa e fica no meio do caminho até a parada seguinte. */
+  const sai = async () => {
+    await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await anda(p, 0.3);
+    await p.keyboard.press('PageDown');
+    await anda(p, 0.5);
+    if (!(await p.evaluate(() => __teste.gesto.indo))) anota('a página não anda com a tecla Page Down', nome);
+  };
+  await sai();
+  await p.evaluate(() => { document.querySelector('.topo a[href="#projetos"]').click(); __teste.passo(0.016); });
+  await p.waitForFunction(() => Math.abs(document.querySelector('#projetos').getBoundingClientRect().top) <= 2, null, { timeout: 6000 }).catch(() => anota('o clique em um link do menu se perde', nome));
+  await sai();
+  await p.evaluate(() => {
+    document.querySelector('.lista a').focus({ preventScroll: true });
+    addEventListener('keydown', () => requestAnimationFrame(() => __teste.passo(0.016)), { once: true });
+  });
+  await p.keyboard.press('Tab');
+  await p.waitForFunction(() => { const r = document.activeElement.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }, null, { timeout: 6000 }).catch(() => anota('a tecla Tab leva a pessoa para um lugar fora da tela', nome));
+  await sai();
+  await p.$eval('#palco', (c) => c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await p.waitForTimeout(300);
+  await anda(p, 5);
+  const { aqui, paradas } = await p.evaluate(() => ({ aqui: Math.round(scrollY), paradas: __teste.gesto.paradas().map((q) => q.y) }));
+  if (aqui < 40 || !paradas.some((y) => Math.abs(y - aqui) < 3)) anota(`a placa de vídeo cai e a página para entre duas cenas (${aqui}px)`, nome);
+  await p.context().close();
+}
+
 /** Cada item do menu para na borda da parte certa e fica marcado. */
 async function menu() {
   const p = await abre('menu', [1280, 720]);
@@ -806,6 +1034,8 @@ async function linkDireto(tela) {
     await p.waitForTimeout(400);
     const topo = await p.evaluate((a) => Math.round(document.getElementById(a).getBoundingClientRect().top), alvo);
     if (Math.abs(topo) > 3) anota(`para a ${topo}px do lugar`, nome);
+    const botao = await p.waitForFunction((sim) => (getComputedStyle(document.querySelector('.continua')).visibility !== 'hidden') === sim, alvo !== 'contato', { timeout: 4000 }).catch(() => null);
+    if (!botao) anota(alvo === 'contato' ? 'o botão Continuar aparece no contato' : 'o botão Continuar não aparece', nome);
     await p.context().close();
   }
 }
@@ -1115,8 +1345,20 @@ async function parada(nome, tela, opcoes, prepara, espera = 700) {
     l.filter((e) => { const s = getComputedStyle(e); return s.visibility === 'hidden' || !e.getBoundingClientRect().height || [e, ...function* (q) { while ((q = q.parentElement)) yield q; }(e)].some((q) => +getComputedStyle(q).opacity < 0.05); }).map((e) => e.textContent.trim().slice(0, 40)),
   );
   for (const t of some) anota(`título escondido: "${t}"`, nome);
-  // o campo do contato só aparece onde ele funciona
-  const { campo, ligou } = await p.evaluate(() => ({ campo: document.querySelector('#tarefa').offsetHeight > 0, ligou: document.querySelector('.rodape [data-zap]').search !== '' }));
+  // o botão Continuar e o campo do contato só aparecem onde eles funcionam
+  const { campo, botao, ligou } = await p.evaluate(() => ({ campo: document.querySelector('#tarefa').offsetHeight > 0, botao: document.querySelector('.continua').offsetHeight > 0, ligou: document.querySelector('.rodape [data-zap]').search !== '' }));
+  if (botao !== ligou) anota(ligou ? 'o botão Continuar sumiu' : 'o botão Continuar aparece, mas não funciona', nome);
+  if (botao) {
+    await p.click('.continua');
+    if (!(await p.waitForFunction(() => scrollY > innerHeight * 0.5, null, { timeout: 4000 }).catch(() => null))) anota('o botão Continuar não passa a página', nome);
+    await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  }
+  await p.mouse.move(tela[0] / 2, tela[1] / 2);
+  await p.mouse.wheel(0, 300);
+  let rolou = 0;
+  for (let i = 0; i < 30 && rolou < 200; i++) { await p.waitForTimeout(100); rolou = await p.evaluate(() => scrollY); }
+  if (rolou < 200) anota('a rodinha não rola a página', nome);
+  await p.mouse.move(0, 0);
   if (ligou && !campo) anota('o campo do contato sumiu', nome);
   if (campo) {
     await p.fill('#tarefa', 'digito nota por nota');
@@ -1141,6 +1383,12 @@ const arquivoPerdido = (p, espera) => {
   return p.route('**/js/vale.js', (r) => r.abort());
 };
 
+/** Um arquivo chega com um defeito que só aparece quando a página já estava se montando. */
+const arquivoComDefeito = (p, espera) => {
+  espera.falha = true;
+  return p.route('**/js/esteira.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export class Esteira { mede() { throw new Error("de propósito"); } quadro() {} }' }));
+};
+
 const lido = arquivos();
 if (lido) {
   await ritmo().catch((e) => anota(`a prova do ritmo parou: ${e.message.split('\n')[0]}`));
@@ -1149,6 +1397,7 @@ if (lido) {
   const provas = [
     ...TELAS.map((t) => [`passeio ${t[0]}px`, () => passeio(t)]),
     ['menu', menu],
+    ['desvio no meio do caminho', desvio],
     ...[[[390, 844], [844, 390]], [[1440, 900], [534, 858]]].map(([de, para]) => [`vira ${de[0]}px`, () => vira(de, para)]),
     ...[[390, 844], [1440, 900]].map((t) => [`link direto ${t[0]}px`, () => linkDireto(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`aparelho lento ${t[0]}px`, () => lento(t)]),
@@ -1161,11 +1410,14 @@ if (lido) {
     ...[[390, 844], [844, 390], [1024, 768], [1280, 720], [1440, 900]].map((t) => [`paisagem parada ${t[0]}px`, () => paisagem(t, true)]),
     ...[[320, 568], [390, 844], [534, 858], [844, 390], [1440, 900]].map((t) => [`rolagem ${t[0]}px`, () => rolagem(t)]),
     ...[[[390, 844], 3], [[844, 390], 3], [[1440, 900], 1]].map(([t, pontos]) => [`contorno ${t[0]}px`, () => contorno(t, pontos)]),
+    ...[[320, 568], [360, 640], [390, 844], [534, 858], [820, 1180], [844, 390], [1024, 768], [1366, 625], [1440, 900], [1920, 1080]].map((t) => [`cenas ${t[0]}px`, () => cenas(t)]),
+    ...[[390, 844], [1440, 900]].flatMap((t) => ['sem movimento', 'sem palco'].map((modo) => [`cenas ${modo} ${t[0]}px`, () => cenas(t, modo)])),
     ...[[390, 844], [1440, 900]].flatMap((t) => [
       [`sem movimento ${t[0]}px`, () => parada(`sem movimento, ${t[0]}px`, t, { reducedMotion: 'reduce' })],
       [`sem placa de vídeo ${t[0]}px`, () => parada(`sem placa de vídeo, ${t[0]}px`, t, {}, semPlaca)],
       [`sem JavaScript ${t[0]}px`, () => parada(`sem JavaScript, ${t[0]}px`, t, { javaScriptEnabled: false })],
       [`arquivo que não chega ${t[0]}px`, () => parada(`arquivo que não chega, ${t[0]}px`, t, {}, arquivoPerdido)],
+      [`arquivo com defeito ${t[0]}px`, () => parada(`arquivo com defeito, ${t[0]}px`, t, {}, arquivoComDefeito)],
     ]),
   ].filter(([nome]) => nome.includes(so));
   const esperam = [
