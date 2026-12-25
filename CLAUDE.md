@@ -1,0 +1,66 @@
+# Portfólio do Leonardo: regras do projeto
+
+Site de uma página, em **HTML, CSS e JavaScript puros**, sem etapa de build. Fala com donos e gestores de pequenas e médias empresas que perdem horas com trabalho manual. O objetivo é a pessoa chamar no WhatsApp.
+
+O Leonardo é da área de TI. Explique em português simples, em partes curtas, e revise o código antes de entregar.
+
+O `README.md` diz onde muda cada coisa, como ver o site no computador e como colocar no ar.
+
+## Decisões do Leonardo
+Não desfazer sem ele pedir.
+- **Capa:** silhueta preta de perfil, olhando para a direita, sobre o degradê laranja e vermelho. Sem óculos, sem detalhe do rosto e sem estampa na camisa. É um desenho editável no `index.html`, não uma foto.
+- **A silhueta fica na capa e no contato.** Nenhuma foto ou rosto em outra parte.
+- **O rosto não muda de formato quando a cabeça segue o mouse.** A cabeça é rígida; quem dobra é o pescoço (`js/silhueta.js`).
+- **No celular a silhueta é tão nítida quanto no computador.**
+- **Projetos:** Divine Chocolates em destaque, depois Site da Ciamed e News Explorer. Outro projeto só entra quando ele pedir. Sem palco em 3D.
+- **Serviços, nesta ordem:** automações, sistemas internos, sites.
+- **WhatsApp é o botão principal.** O LinkedIn é a segunda opção.
+- **O campo do contato mostra que ali se digita:** uma barrinha pisca no início da linha e um exemplo se escreve ao lado. O que a pessoa vê na tela é o que chega ao WhatsApp.
+- **Sobre:** a paisagem é Encantado de verdade: o relevo, o rio Taquari e as ruas saem do mapa. O Cristo Protetor aparece de costas, iluminado, como quem está no morro vê o sol nascer. Nenhuma frase embaixo dela.
+- **O risco é a assinatura do site:** o que era manual aparece riscado e, embaixo, como fica.
+- **Rodapé:** "Leonardo Dias" de uma margem à outra, com os links e só informação verdadeira.
+- **Sem jeito de modelo pronto:** nada de frase de efeito, etiqueta em maiúsculas em cima dos títulos ou numeração 01, 02, 03.
+- **Publicar só com o OK dele.**
+
+## Como a página funciona
+A história vai das 18:30 às 8 horas da manhã seguinte, e o relógio do topo (`js/topo.js`) segue a rolagem. As cenas de luz são desenhadas em um só `<canvas id="palco">`, preso atrás da página; `js/principal.js` escolhe qual aparece.
+
+A classe do `<html>` diz em que estado a página está:
+
+| Classe | Quando |
+|---|---|
+| `calmo` | Página parada e completa. É como ela nasce, e onde fica sem JavaScript, com menos movimento ou se um arquivo falhar. |
+| `espera` | Esperando as cenas de luz, por no máximo 4,5 s. Depois volta para `calmo`. |
+| `vivo` + `anima` | Tudo funcionando. |
+| `sem-palco` | O aparelho não acompanhou ou a placa de vídeo caiu: os desenhos parados assumem, a papelada encolhe e o resto continua animado. |
+| `desliza` | Os links do menu podem deslizar. Entra depois de carregar, para o link direto (`…/#contato`) já abrir no lugar. |
+
+- **Uma ou duas colunas:** a regra está em `umaColuna()`, em `js/util.js`, e nos `@media` do `css/estilo.css`. Mudou em um, mude no outro.
+- **Duas nitidezes** (`js/palco.js`): `estado.dpr` é a da tela e acompanha o aparelho, porque nela sai o contorno da silhueta; `estado.nitidez` é a das cenas pesadas e do céu.
+- **Aparelho fraco:** `js/ritmo.js` baixa a `estado.nitidez` antes de desligar as cenas.
+- **Folha clara entra riscada** (`js/folha.js`): os riscos ficam no fim da parte anterior, embaixo do último texto e nunca por cima do rosto.
+- **Campo do contato** (`js/tarefa.js`): a prévia e o botão usam a mesma `mensagem()`, de `js/zap.js`. O campo nasce escondido e aparece quando esse arquivo liga, porque é ele que leva o texto. As frases de ajuda cabem em uma linha: se a altura mudar, o botão foge do dedo. Com o campo vazio, o botão aponta para o próprio campo, porque há lugares que abrem o link mesmo quando a página segura o clique.
+- **Pilhas da conta** (`js/conta.js`): cada folha guarda até onde já foi, então mexer no controle no meio do caminho não recomeça nada. O voo passa por baixo da frase, e a frase mais comprida já tem o lugar dela reservado.
+- **Paisagem do Sobre** (`js/vale.js`): as imagens são desenhos em tons de cinza, feitos por `ferramentas/vale.py`, `cristo.py` e `morro.py`; a cor e a luz são calculadas na hora. As medidas do começo do arquivo são as mesmas desses programas: mudou em um, mude no outro. O crédito do mapa no rodapé é condição da licença.
+- **Parte nova com medidas:** ponha as contas em `mede()`; `js/principal.js` chama de novo quando a tela muda de tamanho.
+- **`window.__teste`** só existe em `127.0.0.1`. A conferência usa para andar o tempo.
+- **Mudou a silhueta?** Rode `node ferramentas/imagens.mjs`. **Mudou a paisagem?** Rode com `--vale`.
+
+## Regras
+1. **Caminhos sempre relativos** (`img/...`, `../fontes/...`), nunca começando com `/`: o GitHub Pages publica dentro de uma subpasta. A exceção são as linhas `og:`, que pedem o endereço completo.
+2. **Nada de build, React, Tailwind ou arquivo pedido a outro site** sem ele pedir.
+3. **A página precisa ser lida inteira em `calmo`.** Tudo que é novo começa por aí; a animação vem depois.
+4. **Textos** diretos, na primeira pessoa e sem promessa que não dê para cumprir. Número só quando for verdadeiro.
+5. Nunca colocar no repositório senhas, dados pessoais ou informação interna de cliente.
+
+## Qualidade
+- `node ferramentas/conferir.mjs` precisa responder "Tudo certo." antes de cada commit. `--so=390px` roda só uma parte e `--fotos=/pasta` salva fotos. Precisa do Playwright; o site não depende dele.
+- WCAG 2.1 AA: contraste 4,5:1 em textos, foco do teclado visível, área de toque de 44 px.
+- Toda animação respeita `prefers-reduced-motion`.
+- Problema novo que a conferência não viu: primeiro ensine a conferência a apontar, depois corrija.
+
+## Entrega
+- Uma branch por mudança, commit, PR e merge **só com aprovação do Leonardo**. Nunca direto na `main`.
+- Commits em português, no padrão Conventional Commits: imperativo, minúsculas, sem ponto final, título de até 72 letras e uma mudança por commit.
+- Sem assinatura de ferramenta em commits, PRs ou textos do repositório, e com o Leonardo (`oleodias`) como autor.
+- README atualizado junto com a mudança.
