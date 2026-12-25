@@ -36,8 +36,12 @@ a { color: inherit; }
 .pula { position: fixed; left: var(--margem); top: -80px; z-index: 30; padding: 12px 18px; background: var(--creme); color: var(--preto); }
 .pula:focus { top: 12px; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#palco { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: none; pointer-events: none; }
+/* A tela de luz fica atrás da página, presa na janela. Perto do contato ela passa a andar com a página (js/palco.js):
+   no computador, parada até a parte acabar; em uma coluna, do tamanho da parte. O trilho vai do começo da página ao fim do contato */
+.trilho-do-palco { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+#palco { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
 .vivo #palco { display: block; }
+#palco.na-pagina { position: sticky; inset: 0 auto auto; height: 100vh; height: 100dvh; }
 main, .rodape { position: relative; z-index: 1; }
 
 .botao { display: inline-flex; align-items: center; min-height: 52px; padding: 8px 24px; background: var(--creme); color: var(--preto); font-weight: 500; text-decoration: none; position: relative; overflow: hidden; isolation: isolate; transition: color .35s; }
@@ -264,8 +268,11 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 }
 
 /* Sobre */
-.sobre { position: relative; min-height: calc(100vh + 7vw); padding: 0; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5.4fr); grid-template-rows: minmax(0, 1fr) auto; align-items: end; column-gap: clamp(24px, 4vw, 80px); overflow: hidden; }
+.sobre { position: relative; background: #0a0201; min-height: calc(100vh + 7vw); padding: 0; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5.4fr); grid-template-rows: minmax(0, 1fr) auto; align-items: end; column-gap: clamp(24px, 4vw, 80px); overflow: hidden; }
 .vale { grid-area: 1 / 1; }
+/* A altura vem do js/vale.js: até a faixa de ferramentas. Um pouquinho transparente porque, sem placa de vídeo, o Chrome corta a cena que fica atrás de uma tela opaca */
+.vale canvas { position: absolute; left: 0; top: 0; width: 100%; opacity: .998; display: none; }
+.vivo .vale canvas { display: block; }
 .sobre-texto { position: relative; z-index: 1; grid-area: 1 / 2; align-self: center; padding: 14vh var(--margem) 12vh 0; max-width: 700px; }
 .sobre h2 { font-size: clamp(58px, 6.8vw, 124px); margin-bottom: .34em; }
 .sobre-texto p + p { margin-top: 16px; }
@@ -398,6 +405,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .sobre { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding-top: 10vh; }
   .sobre-texto { grid-area: auto; order: -1; padding: 0 20px; max-width: none; }
   .vale { grid-area: auto; height: 98vw; }
+  #palco.na-pagina { position: absolute; inset: auto 0 0; }
   .sobre h2 { font-size: min(17vw, 118px); }
   .contato { min-height: 100vh; min-height: 100svh; }
   .figura-manha { left: -9vw; width: 152vw; }
@@ -466,5 +474,4 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 .calmo .leque { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 .calmo .leque img { position: relative; left: auto; top: auto; width: 100%; margin: 0; }
 .calmo .divine-palco { height: auto; padding-right: var(--margem); }
-.calmo .sobre { background: #0a0201; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }

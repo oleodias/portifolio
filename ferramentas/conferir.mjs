@@ -11,8 +11,9 @@
  *   silhueta         rosto que muda de formato quando a cabeça segue o mouse, contorno menos nítido no celular
  *   conta das horas  conta errada, pilhas de papel cortadas, que pulam, que somem ou que empurram a página
  *   paisagem         imagem que não chega, cidade apagada, rio que não aparece, Cristo cortado, texto sem contraste
- *   contato          campo que não parece campo, mensagem do WhatsApp diferente do que está na tela
- *   rodapé           nome que não vai de uma margem à outra, risco por cima do rosto, cena cortada pela folha clara
+ *   rolagem          cena que fica para trás do texto quando a página rola, faixa de ferramentas que entorta ou acelera
+ *   contato          campo que não parece campo, mensagem do WhatsApp diferente do que está na tela, cena cortada
+ *   rodapé           nome que não vai de uma margem à outra, risco por cima do rosto
  * Também vira o celular no meio da leitura e abre a página sem movimento, sem JavaScript, sem placa de vídeo, com a
  * placa que cai no caminho, em aparelho lento, com um arquivo que não chega e com um que demora.
  *
@@ -329,40 +330,50 @@ async function fim(p, nome, animada) {
   for (const a of achou) anota(a, nome);
 }
 
-/** A folha clara do rodapé sobe por cima do contato: o rosto não pode sair riscado e a cena tem de continuar inteira. */
-async function passagem(p, nome) {
-  const { riscado, x, y, alto, cena } = await p.evaluate(() => {
-    const { contato, passo } = __teste;
-    passo(0.001);
+/**
+ * A cena do contato chega à tela como foi desenhada? Sem placa de vídeo, o Chrome corta a cena que fica atrás de uma folha opaca.
+ * Compara uma coluna de pontos na beirada direita, onde não tem texto, de y0 a y1 (na janela).
+ */
+async function chega(p, nome, y0, y1, quando) {
+  const alto = Math.floor(y1 - y0);
+  if (alto < 20) return;
+  const cena = await p.evaluate(({ y0, alto }) => {
+    __teste.passo(0.001);
     const palco = document.querySelector('#palco');
     const gl = palco.getContext('webgl2');
-    const { base, peso, n, pontos } = contato.ceu.malha;
-    let queixo = 0; // o ponto mais baixo do queixo, na tela
-    for (let i = 0; i < n; i++) if (peso[i] > 0.999 && base[i * 2] > 520 && base[i * 2 + 1] < 640) queixo = Math.max(queixo, contato.lugar.y + pontos[i * 2 + 1] * contato.lugar.escala);
-    const riscos = [...document.querySelectorAll('.contato .riscos i')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 1);
-    const primeiro = Math.min(document.querySelector('.rodape').getBoundingClientRect().top, ...riscos.map((r) => r.top));
-    // uma coluna de pontos na beirada direita, onde não tem texto: como a cena foi desenhada...
-    const k = palco.height / innerHeight;
-    const [x, y] = [innerWidth - 4, 110];
-    const alto = Math.max(0, Math.floor(Math.min(primeiro, innerHeight) - 8 - y));
+    const { top, height } = palco.getBoundingClientRect();
+    const k = palco.height / height;
     const cor = new Uint8Array(4 * palco.height);
-    gl.readPixels(Math.round(x * k), 0, 1, palco.height, gl.RGBA, gl.UNSIGNED_BYTE, cor);
-    const cena = Array.from({ length: alto }, (_, i) => { const l = (palco.height - 1 - Math.round((y + i) * k)) * 4; return [cor[l], cor[l + 1], cor[l + 2]]; });
-    return { riscado: Math.round(queixo - primeiro), x, y, alto, cena };
-  });
-  if (riscado > 0) anota(`os riscos da folha clara passam ${riscado}px por cima do rosto`, nome);
-  if (alto < 20) return;
-  // ...e como ela chegou à tela. Foto da tela inteira: a recortada não mostra o corte
-  const png = (await p.screenshot()).toString('base64');
-  const errados = await p.evaluate(async ({ png, x, y, cena }) => {
+    gl.readPixels(Math.round((innerWidth - 4) * k), 0, 1, palco.height, gl.RGBA, gl.UNSIGNED_BYTE, cor);
+    return Array.from({ length: alto }, (_, i) => { const l = (palco.height - 1 - Math.round((y0 + i - top) * k)) * 4; return [cor[l], cor[l + 1], cor[l + 2]]; });
+  }, { y0, alto });
+  const png = (await p.screenshot()).toString('base64'); // foto da tela inteira: a recortada não mostra o corte
+  const errados = await p.evaluate(async ({ png, y0, cena }) => {
     const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
     const k = i.width / innerWidth;
     const g = Object.assign(document.createElement('canvas'), { width: 1, height: i.height }).getContext('2d');
-    g.drawImage(i, -Math.round(x * k), 0);
+    g.drawImage(i, -Math.round((innerWidth - 4) * k), 0);
     const { data } = g.getImageData(0, 0, 1, i.height);
-    return cena.filter((c, l) => c.some((v, q) => Math.abs(v - data[Math.round((y + l) * k) * 4 + q]) > 70)).length;
-  }, { png, x, y, cena });
-  if (errados > alto * 0.03) anota(`a cena do contato aparece cortada quando o rodapé a cobre (${errados} de ${alto}px)`, nome);
+    return cena.filter((c, l) => c.some((v, q) => Math.abs(v - data[Math.round((y0 + l) * k) * 4 + q]) > 70)).length;
+  }, { png, y0, cena });
+  if (errados > alto * 0.03) anota(`a cena do contato aparece cortada quando ${quando} (${errados} de ${alto}px)`, nome);
+}
+
+/** A folha clara do rodapé sobe por cima do contato: o rosto não pode sair riscado e a cena tem de continuar inteira. */
+async function passagem(p, nome) {
+  const { riscado, primeiro } = await p.evaluate(() => {
+    const { contato, passo } = __teste;
+    passo(0.001);
+    const { top } = document.querySelector('#palco').getBoundingClientRect(); // a tela de luz mora na parte: o começo dela pode já ter saído por cima
+    const { base, peso, n, pontos } = contato.ceu.malha;
+    let queixo = 0; // o ponto mais baixo do queixo, na janela
+    for (let i = 0; i < n; i++) if (peso[i] > 0.999 && base[i * 2] > 520 && base[i * 2 + 1] < 640) queixo = Math.max(queixo, top + contato.lugar.y + pontos[i * 2 + 1] * contato.lugar.escala);
+    const riscos = [...document.querySelectorAll('.contato .riscos i')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 1);
+    const primeiro = Math.min(document.querySelector('.rodape').getBoundingClientRect().top, ...riscos.map((r) => r.top));
+    return { riscado: Math.round(queixo - primeiro), primeiro: Math.min(primeiro, innerHeight) };
+  });
+  if (riscado > 0) anota(`os riscos da folha clara passam ${riscado}px por cima do rosto`, nome);
+  await chega(p, nome, 110, primeiro - 8, 'o rodapé a cobre');
 }
 
 /** Passa pelo site todo, no tamanho pedido. Com placaCai, a placa de vídeo para enquanto a pessoa lê um texto. */
@@ -372,12 +383,12 @@ async function passeio(tela, placaCai) {
   await comeca(p);
   for (const t of await p.$$eval('.topo *', (l) => l.filter((e) => getComputedStyle(e).animationName !== 'none').map((e) => e.textContent.trim()))) anota(`"${t}" se mexe sozinho no topo`, nome);
   if (placaCai) {
-    const [parte, telas, texto] = placaCai;
+    const [parte, telas, texto, desenho] = placaCai;
     await vai(p, parte, telas);
     await anda(p, 1.6);
     const lugar = () => p.$eval(texto, (e) => Math.round(e.getBoundingClientRect().top));
     const antes = await lugar();
-    await p.evaluate(() => document.querySelector('#palco').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await p.$eval(desenho, (c) => c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
     await p.waitForTimeout(300);
     const pulo = (await lugar()) - antes;
     if (Math.abs(pulo) > 3) anota(`o texto que a pessoa lia pulou ${pulo}px`, nome);
@@ -398,8 +409,9 @@ async function passeio(tela, placaCai) {
       if (parte === '.contato') {
         // a silhueta é desenhada na tela de luz: só dá para saber onde ela está perguntando à cena
         const folga = await p.evaluate(() => {
-          const { x, y, escala } = __teste.contato.lugar;
-          const cabeca = { esq: x + 222 * escala, dir: x + 706 * escala, topo: y + 94 * escala };
+          const { lugar: { x, y, escala }, figura } = __teste.contato;
+          const palco = document.querySelector('#palco').getBoundingClientRect(); // sem ela, quem aparece é o desenho parado
+          const cabeca = { esq: x + 222 * escala, dir: x + 706 * escala, topo: (palco.height ? palco.top + y : figura.getBoundingClientRect().top) + 94 * escala };
           const perto = [...document.querySelectorAll('.contato-texto > *, .contato-texto .botao, .contato-texto .elo')].map((e) => e.getBoundingClientRect()).filter((r) => r.right > cabeca.esq && r.left < cabeca.dir);
           return Math.round(cabeca.topo - Math.max(...perto.map((r) => r.bottom)));
         });
@@ -490,7 +502,8 @@ async function rosto(tela) {
         await new Promise((r) => setTimeout(r, 20));
         mede(pares, x, y);
         const { lugar } = cena;
-        const tela = (i) => [lugar.x + pontos[i * 2] * lugar.escala, lugar.y + pontos[i * 2 + 1] * lugar.escala];
+        const { top } = document.querySelector('#palco').getBoundingClientRect(); // no contato a tela de luz anda com a página
+        const tela = (i) => [lugar.x + pontos[i * 2] * lugar.escala, top + lugar.y + pontos[i * 2 + 1] * lugar.escala];
         for (let i = 0; i < n; i += 3) {
           if (peso[i] < 0.999) continue;
           const [px, py] = tela(i);
@@ -625,18 +638,18 @@ async function paisagem(tela, calma) {
   await leTexto();
   for (const a of await p.evaluate(async () => {
     const { vale, passo } = __teste;
-    const palco = document.querySelector('#palco');
-    const gl = palco.getContext('webgl2');
-    const k = palco.height / innerHeight;
+    const { tela, gl, topo, alto } = vale;
+    const k = tela.height / alto;
     const saida = [];
     passo(0.001);
-    const cor = new Uint8Array(4 * palco.width * palco.height);
-    gl.readPixels(0, 0, palco.width, palco.height, gl.RGBA, gl.UNSIGNED_BYTE, cor);
+    const cor = new Uint8Array(4 * tela.width * tela.height);
+    gl.readPixels(0, 0, tela.width, tela.height, gl.RGBA, gl.UNSIGNED_BYTE, cor);
     const conta = (r, g, b) => [r, g, b].reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
-    const brilho = (x, y) => { const i = ((palco.height - 1 - Math.round(y * k)) * palco.width + Math.round(x * k)) * 4; return conta(cor[i], cor[i + 1], cor[i + 2]); };
+    const acima = topo - scrollY;
+    const brilho = (x, y) => { const i = ((tela.height - 1 - Math.round((y - acima) * k)) * tela.width + Math.round(x * k)) * 4; return conta(cor[i], cor[i + 1], cor[i + 2]); }; // x e y na janela
 
     // o Cristo inteiro, sem encostar no texto nem sair da tela para os lados
-    const base = vale.base - scrollY;
+    const base = acima + vale.base;
     const c = { esq: vale.x - 0.2 * vale.escala, dir: vale.x + 0.2 * vale.escala, topo: base - 0.81 * vale.escala, pe: base - 0.42 * vale.escala };
     if (c.esq < 0 || c.dir > innerWidth) saida.push('o Cristo sai da tela para o lado');
     const regua = document.createRange();
@@ -667,6 +680,77 @@ async function paisagem(tela, calma) {
     if (agua.length < 60 || meio(agua) < meio(terra) * 2) saida.push(`o rio não aparece (${agua.length} pontos de água, brilho ${meio(agua).toFixed(3)}, terra ${meio(terra).toFixed(3)})`);
     return saida;
   })) anota(a, nome);
+  await p.context().close();
+}
+
+/**
+ * O navegador rola a página na hora, e as cenas só são desenhadas de novo um instante depois. Nesse meio-tempo a paisagem, a faixa
+ * de ferramentas, o texto e a silhueta têm de andar juntos: a foto antes do novo desenho tem de ser igual à de depois.
+ */
+async function rolagem(tela) {
+  const nome = `rolagem, ${tela[0]}px`;
+  const p = await abre(nome, tela);
+  await comeca(p);
+  await vai(p, '.esteira'); // a paisagem ainda não apareceu: está logo acima da janela
+  if (!(await p.waitForFunction(() => __teste.vale.pronto, null, { timeout: 15000 }).catch(() => null))) return anota('a paisagem do Sobre não chegou', nome);
+  // isto muda de propósito com a rolagem ou com o mouse, que fica parado enquanto a página passa por baixo dele
+  await p.addStyleTag({ content: '.topo, .riscos { visibility: hidden !important; } .lista { pointer-events: none; } [data-entra], [data-entra] .letra { opacity: 1 !important; transform: none !important; transition: none !important; }' });
+  const tira = async () => (await p.screenshot()).toString('base64');
+  const lugares = [
+    ['a paisagem para quem sobe', '.esteira', 0, 0.9],
+    ['a paisagem que chega', '.sobre', -0.5],
+    ['o contato que chega', '.contato', -1.04],
+    ['a faixa de ferramentas', '.esteira', -0.55],
+    ['a silhueta do contato', '.contato', 0],
+    ['a silhueta e o rodapé', '.rodape', -0.6],
+  ];
+  for (const [lugar, seletor, telas, vemDe = -0.9] of lugares) {
+    await vai(p, seletor, telas + vemDe); // a pessoa vem rolando, não cai ali de repente
+    await anda(p, 0.1);
+    for (const passo of [100, -100]) {
+      await vai(p, seletor, telas);
+      await anda(p, 3);
+      await assenta(p);
+      await p.evaluate((y) => scrollBy({ top: y, behavior: 'instant' }), passo);
+      const antes = await tira();
+      await p.evaluate(() => __teste.passo(0.001));
+      const errado = await p.evaluate(async (fotos) => {
+        // em quadradinhos de 8px: o grão de filme e a paralaxe da paisagem não contam
+        const [a, b] = await Promise.all(fotos.map(async (f) => {
+          const [w, h] = [Math.round(innerWidth / 8), Math.round(innerHeight / 8)];
+          const g = new OffscreenCanvas(w, h).getContext('2d');
+          g.drawImage(await createImageBitmap(await (await fetch(`data:image/png;base64,${f}`)).blob(), { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }), 0, 0);
+          return g.getImageData(0, 0, w, h).data;
+        }));
+        let n = 0;
+        for (let i = 0; i < a.length; i += 4) n += Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 40;
+        return (n / a.length) * 400;
+      }, [antes, await tira()]);
+      if (errado > 2) anota('a cena fica para trás quando a página rola, e por um instante um pedaço da tela mostra o lugar errado', `${nome}, ${lugar}: ${Math.round(errado)}%`);
+    }
+  }
+  // embaixo da faixa aparece a cena do contato, inteira
+  for (const telas of [-0.7, -0.2]) {
+    await vai(p, '.esteira', telas);
+    await anda(p, 1);
+    const { y, h } = await p.evaluate(() => ({ y: __teste.contato.secao.getBoundingClientRect().top, h: innerHeight }));
+    await chega(p, nome, Math.max(y + 8, 110), h - 4, 'a parte Sobre sai de cima dela');
+  }
+  // as palavras da faixa andam retas e sempre no mesmo passo, com a página parada ou rolando
+  await vai(p, '.esteira', -0.5);
+  await anda(p, 1);
+  const mexe = await p.evaluate(() => {
+    const onde = () => new DOMMatrix(getComputedStyle(document.querySelector('.esteira ul')).transform);
+    const passos = Array.from({ length: 10 }, (_, i) => {
+      const antes = onde();
+      if (i > 4) scrollBy({ top: 40, behavior: 'instant' });
+      __teste.passo(0.05);
+      return { andou: antes.e - onde().e, torta: Math.abs(onde().c) };
+    }).filter((q) => q.andou > 0); // na emenda a lista volta ao começo
+    const andou = passos.map((q) => q.andou);
+    return { torta: Math.max(...passos.map((q) => q.torta)), pressa: Math.max(...andou) / Math.min(...andou) };
+  });
+  if (mexe.torta > 0.001 || mexe.pressa > 1.1) anota('as palavras da faixa de ferramentas entortam ou aceleram quando a página rola', nome);
   await p.context().close();
 }
 
@@ -706,8 +790,8 @@ async function vira(de, para) {
     await anda(p, 1.6);
     await assenta(p);
     for (const s of [...(await sobras(p)), ...(await leitura(p, true))]) anota(s, `${nome}, ${parte}`);
-    const tortos = await p.$$eval('canvas', (l) => l.filter((c) => c.clientHeight && Math.abs(c.width / c.clientWidth / (c.height / c.clientHeight) - 1) > 0.02).map((c) => c.id));
-    for (const c of tortos) anota(`o desenho #${c} fica esticado`, `${nome}, ${parte}`);
+    const tortos = await p.$$eval('canvas', (l) => l.filter((c) => { const r = c.getBoundingClientRect(); return r.height && r.top < innerHeight && r.bottom > 0 && Math.abs(c.width / r.width / (c.height / r.height) - 1) > 0.02; }).map((c) => c.id || c.parentElement.className));
+    for (const c of tortos) anota(`o desenho de "${c}" fica esticado`, `${nome}, ${parte}`);
   }
   await fim(p, nome, true);
   await p.context().close();
@@ -1075,6 +1159,7 @@ if (lido) {
     ...[[390, 844], [820, 1180], [844, 390], [1024, 768], [1440, 900]].map((t) => [`rosto ${t[0]}px`, () => rosto(t)]),
     ...[[320, 568], [390, 844], [534, 858], [820, 1180], [844, 390], [1024, 768], [1440, 900], [1920, 1080]].map((t) => [`paisagem ${t[0]}px`, () => paisagem(t)]),
     ...[[390, 844], [844, 390], [1024, 768], [1280, 720], [1440, 900]].map((t) => [`paisagem parada ${t[0]}px`, () => paisagem(t, true)]),
+    ...[[320, 568], [390, 844], [534, 858], [844, 390], [1440, 900]].map((t) => [`rolagem ${t[0]}px`, () => rolagem(t)]),
     ...[[[390, 844], 3], [[844, 390], 3], [[1440, 900], 1]].map(([t, pontos]) => [`contorno ${t[0]}px`, () => contorno(t, pontos)]),
     ...[[390, 844], [1440, 900]].flatMap((t) => [
       [`sem movimento ${t[0]}px`, () => parada(`sem movimento, ${t[0]}px`, t, { reducedMotion: 'reduce' })],
@@ -1086,8 +1171,8 @@ if (lido) {
   const esperam = [
     ['arquivo que demora', () => demora(false)],
     ['arquivo que demora, já rolou', () => demora(true)],
-    ['placa de vídeo que cai, 390px', () => passeio([390, 844], ['.papelada', 1.9, '.passo:nth-child(2) h2'])],
-    ['placa de vídeo que cai, 1440px', () => passeio([1440, 900], ['.servicos', 0.2, '.servicos h2'])],
+    ['placa de vídeo que cai, 390px', () => passeio([390, 844], ['.papelada', 1.9, '.passo:nth-child(2) h2', '#palco'])],
+    ['placa de vídeo que cai, 1440px', () => passeio([1440, 900], ['.servicos', 0.2, '.servicos h2', '.vale canvas'])],
   ].filter(([nome]) => nome.includes(so));
   if (!provas.length && !esperam.length) anota(`nenhuma prova tem "${so}" no nome`);
   const faz = ([nome, prova]) => prova().catch((e) => anota(`a prova parou: ${e.message.split('\n')[0]}`, nome));

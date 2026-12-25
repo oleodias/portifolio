@@ -39,7 +39,7 @@ if (process.argv.includes('--vale')) {
   await p.evaluate((altura) => {
     __teste.estado.parado = true;
     __teste.capa.inicio = -20;
-    scrollTo({ top: __teste.vale.base - altura, behavior: 'instant' });
+    scrollTo({ top: __teste.vale.topo + __teste.vale.base - altura, behavior: 'instant' });
   }, altura);
   await p.waitForFunction(() => __teste.vale.pronto);
   await p.evaluate(() => {

@@ -72,7 +72,7 @@ HTML, CSS e JavaScript puros. Não tem instalação, não tem etapa de build e n
 | `js/principal.js` | Liga tudo e escolhe a cena de cada altura da página |
 | `js/capa.js`, `silhueta.js`, `olhar.js` | A capa e a cabeça que segue o mouse |
 | `js/ceu.js`, `gl.js` | O céu, a luz e os raios |
-| `js/palco.js`, `ritmo.js` | A nitidez de cada cena, conforme a tela e a força do aparelho |
+| `js/palco.js`, `ritmo.js` | Onde fica a tela das cenas e a nitidez delas, conforme a força do aparelho |
 | `js/papeis.js` | A papelada e a esteira |
 | `js/servicos.js`, `conta.js` | As demonstrações e a conta das horas |
 | `js/projetos.js`, `esteira.js` | Projetos e a faixa de tecnologias |

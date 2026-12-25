@@ -1,4 +1,6 @@
 // Atalhos de WebGL2 usados pelas cenas.
+import { prende } from './util.js';
+
 export function programa(gl, vertice, fragmento) {
   const compila = (tipo, fonte) => {
     const s = gl.createShader(tipo);
@@ -76,6 +78,21 @@ export class Folha {
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_STENCIL_ATTACHMENT]); // o celular não precisa guardar
   }
+}
+
+/**
+ * Prepara o desenho em um lugar de w por h pontos. Ele mostra uma tela com "alto" px, que começa a "acima" px do topo da janela.
+ * Só o pedaço à vista é desenhado, com a folga de js/principal.js: quando o quadro aparece, a página já pode ter andado.
+ * Se a tela ainda está fora da janela, fica pronta a beira que vai entrar. Antes de "desde", na janela, tem uma folha na frente.
+ */
+export function recorta(gl, w, h, alto, acima, estado, desde = 0) {
+  const k = h / alto;
+  const folga = Math.min(estado.folga, alto);
+  const y0 = prende(desde - acima - folga, 0, alto - folga);
+  const y1 = prende(estado.h - acima + folga, folga, alto);
+  gl.viewport(0, 0, w, h);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(0, Math.floor((alto - y1) * k), w, Math.ceil((y1 - y0) * k));
 }
 
 export function filtro(gl, comMip = false) {
