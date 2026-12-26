@@ -10,8 +10,8 @@
  *   topo e links     topo que se mexe sozinho, menu ou link direto que para no lugar errado
  *   cenas            botão ou gesto que não passa uma cena inteira ou pula alguma, texto que nunca aparece inteiro em uma parada
  *                    ou que não se lê por cima das folhas, página que não obedece quando a pessoa muda de ideia no caminho
- *   filme            passagem curta, longa ou com tranco, cena que se apresenta antes de chegar, faixas que não fecham ou que
- *                    ficam na frente da página, link que troca de cena à vista da pessoa
+ *   filme            passagem curta, longa ou com tranco, algo que aparece na frente da página, cena que se apresenta antes de
+ *                    chegar, link que passa correndo pelas cenas do meio
  *   silhueta         rosto que muda de formato quando a cabeça segue o mouse, contorno menos nítido no celular
  *   conta das horas  conta errada, pilhas de papel que não aparecem, cortadas, que pulam, que somem ou que empurram a página
  *   paisagem         imagem que não chega, cidade apagada, rio que não aparece, Cristo cortado, texto sem contraste
@@ -139,6 +139,7 @@ async function abre(nome, [w, h], opcoes = {}, prepara, { parte = '', ate = 'loa
   });
   p.on('response', (r) => r.status() >= 400 && !r.url().endsWith('/favicon.ico') && anota(`arquivo não carregou (${r.status()}): ${new URL(r.url()).pathname}`, nome));
   p.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(endereco) && anota(`pede arquivo a outro site: ${new URL(r.url()).host}`, nome));
+  await p.addInitScript(() => { const funde = document.startViewTransition?.bind(document); if (funde) document.startViewTransition = (f) => (window.__fusao = funde(f)); });
   await prepara?.(p, espera);
   await p.goto(endereco + PASTA + parte, { waitUntil: ate });
   return p;
@@ -167,7 +168,6 @@ const longe = (p, alvo) =>
     const parada = window.__teste?.gesto.paradas().find((q) => Math.abs(q.y - scrollY - topo) < innerHeight * 0.12);
     return Math.round(parada ? parada.y - scrollY : topo);
   }, alvo);
-const CORTE = 2.4; // s: o tempo de um link fechar as faixas, trocar de cena e abrir
 const anda = async (p, segundos) => {
   await p.waitForTimeout(90);
   await p.evaluate(async (n) => {
@@ -178,6 +178,11 @@ const anda = async (p, segundos) => {
     }
     __teste.estado.semDesenho = false;
   }, Math.round(segundos / 0.05));
+};
+/** Espera um link da página trocar de cena: o navegador funde as duas no tempo dele. */
+const troca = async (p) => {
+  await p.evaluate(() => window.__fusao?.finished);
+  await anda(p, 0.6);
 };
 /** O que ainda está entrando na tela termina na hora: sem isso, a prova pula os textos que não apareceram. */
 const assenta = (p) => p.evaluate(() => document.getAnimations().forEach((a) => a instanceof CSSTransition && a.finish()));
@@ -241,7 +246,7 @@ const leitura = (p, naTela = false) =>
           const [x, y] = [l.left + l.width * parte, l.top + l.height / 2];
           if (x < 0 || y < topo || x >= innerWidth || y >= innerHeight) continue;
           const pilha = document.elementsFromPoint(x, y);
-          const cima = pilha.slice(0, Math.max(0, pilha.findIndex((q) => q === e || e.contains(q)))).find((q) => (q.contains(e) ? pinta(q) : !q.closest('.passa, .cinema') && tapa(q)));
+          const cima = pilha.slice(0, Math.max(0, pilha.findIndex((q) => q === e || e.contains(q)))).find((q) => (q.contains(e) ? pinta(q) : !q.closest('.passa') && tapa(q)));
           if (cima) saida.add(`texto coberto: ${curto(e)} atrás ${cima.contains(e) ? 'do desenho ' : ''}de ${cima.getAttribute('src') || cima.className || cima.tagName}`);
         }
       }
@@ -863,7 +868,7 @@ async function cenas(tela, modo = '') {
         return e?.closest('.passa') && (!e.closest('.botao') || some(e.closest('.botao')));
       }));
       const pequenos = botoes.filter(({ caixa: { width: w, height: h } }) => Math.min(w, h) < 44).map((q) => `"${q.nome}" (${Math.round(q.caixa.width)} por ${Math.round(q.caixa.height)}px)`);
-      return { tapados, semRisco, fantasma, botoes: botoes.map((q) => q.nome).join(' e '), certos: certos.join(' e '), pequenos, faixas: !document.querySelector('.cinema').hidden, noFim: scrollY + innerHeight > document.documentElement.scrollHeight - 3 };
+      return { tapados, semRisco, fantasma, botoes: botoes.map((q) => q.nome).join(' e '), certos: certos.join(' e '), pequenos, noFim: scrollY + innerHeight > document.documentElement.scrollHeight - 3 };
     });
 
   const quais = Object.keys(gestos);
@@ -879,7 +884,6 @@ async function cenas(tela, modo = '') {
     if (v.botoes !== v.certos) anota(`os botões que passam a página deviam ser "${v.certos || 'nenhum'}" e são "${v.botoes || 'nenhum'}"`, `${nome}, parada ${i}`);
     if (v.fantasma) anota('os botões de passar a página seguram o clique até onde eles não aparecem', `${nome}, parada ${i}`);
     for (const t of v.pequenos) anota(`botão de passar a página menor do que o dedo, mínimo 44 por 44: ${t}`, nome);
-    if (v.faixas) anota('a página para e as faixas de cinema ficam na frente dela', `${nome}, parada ${i}`);
     if (!modo && i > 0 && i < 4) {
       // na papelada, a frase fica parada por cima das folhas. Na primeira cena elas voam: olha em três momentos
       for (let vez = i === 1 ? 3 : 1; vez > 0; vez--) {
@@ -892,7 +896,6 @@ async function cenas(tela, modo = '') {
     if (!v.certos && tela[0] > 900) anota('o último clique para com o rodapé cortado: o nome grande não aparece inteiro', nome);
     const gesto = !v.certos ? 'a tecla Page Down' : soBotoes ? 'o botão Continuar' : quais[i % quais.length]; // no celular baixo, o rodapé tem duas paradas
     await gestos[gesto]().catch(() => {});
-    if (calma && (await olha()).faixas) anota('com menos movimento, as faixas de cinema aparecem', nome);
     const depois = await parou();
     if (depois - aqui < Math.max(40, tela[1] * 0.08)) { // por tão pouco, parece que o gesto falhou
       anota(`um gesto não passa de cena: com ${gesto}, a página andou ${depois - aqui}px`, `${nome}, parada ${i}`);
@@ -1014,8 +1017,8 @@ async function cenas(tela, modo = '') {
 }
 
 /**
- * De uma cena à outra, um filme: as faixas fecham, a página anda sem tranco, a cena se apresenta quando a câmera chega e as faixas abrem.
- * Um link da página é um corte: a troca acontece com as faixas encostadas, e elas abrem na cena pedida.
+ * De uma cena à outra, um filme: a página anda sem tranco, nada aparece na frente dela e a cena se apresenta quando a câmera chega.
+ * Um link da página é uma fusão: uma cena some enquanto a outra aparece, sem passar correndo pelas do meio.
  */
 async function filme(tela) {
   const nome = `filme, ${tela[0]}px`;
@@ -1026,42 +1029,38 @@ async function filme(tela) {
   const passa = (seletor) =>
     p.evaluate(async (seletor) => {
       const { estado, passo } = __teste;
-      const cinema = document.querySelector('.cinema');
-      const riscado = () => document.querySelectorAll('.servico .riscado').length;
-      const botao = document.querySelector('.continua');
-      const quadros = [];
+      const link = seletor.includes('href');
+      const desenha = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+      const daPagina = (e) => !e || e.matches('html, body') || e.closest('.topo, main, .rodape, .passa, #palco');
+      const naFrente = () => [0.02, 0.5].flatMap((x) => [3, innerHeight / 2, innerHeight - 3].map((y) => document.elementFromPoint(innerWidth * x, y))).find((e) => !daPagina(e));
+      const quadros = [{ y: scrollY, riscado: document.querySelectorAll('.servico .riscado').length }];
       document.querySelector(seletor).click();
       estado.semDesenho = true;
-      for (let i = 0, quieta = 0; i < 600 && quieta < 40; i++) {
+      for (let i = 1, quieta = 0; i < 600 && quieta < 40; i++) {
         passo(1 / 60);
-        const fecha = !cinema.hidden;
-        const [cima, baixo] = [...cinema.children].map((e) => e.getBoundingClientRect());
-        const r = botao.getBoundingClientRect();
-        quadros.push({ y: scrollY, fecha, cima: fecha ? Math.max(0, cima.bottom) : 0, baixo: fecha ? innerHeight - baixo.top : 0, riscado: riscado(), some: fecha && botao.matches('.mostra') && cinema.contains(document.elementFromPoint(r.left + 6, r.top + 6)) });
-        quieta = fecha || (i && scrollY !== quadros[i - 1].y) ? 0 : quieta + 1;
-        if (i % 6 === 5) await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // o navegador só avisa o que entrou na tela quando desenha
+        const fusao = document.getAnimations().find((a) => a.effect?.pseudoElement?.startsWith('::view-transition'));
+        quadros.push({ y: scrollY, riscado: document.querySelectorAll('.servico .riscado').length, frente: !!naFrente(), fusao: fusao?.effect.getComputedTiming().duration });
+        quieta = scrollY === quadros[i - 1].y ? quieta + 1 : 0;
+        if (link || i % 6 === 5) await desenha(); // o navegador só avisa o que entrou na tela, e só funde as cenas, quando desenha
       }
       estado.semDesenho = false;
-      return { quadros, topo: document.querySelector('.topo').offsetHeight };
+      return quadros;
     }, seletor);
+  const limpa = (quadros, aqui) => quadros.some((q) => q.frente) && anota('uma faixa aparece na frente da página durante a troca', aqui);
 
-  const paradas = await p.evaluate(() => __teste.gesto.paradas().map((q) => q.y));
+  const quantas = await p.evaluate(() => __teste.gesto.paradas().length);
   const temContinua = async () => { await assenta(p); return p.isVisible('.continua'); };
-  for (let i = 1; i < paradas.length && (await temContinua()); i++) {
-    const { quadros, topo } = await passa('.continua');
+  for (let i = 1; i < quantas && (await temContinua()); i++) {
+    const quadros = await passa('.continua');
     const aqui = `${nome}, passagem ${i}`;
-    const andou = quadros.map((q, k) => q.y - (quadros[k - 1]?.y ?? paradas[i - 1]));
+    const andou = quadros.slice(1).map((q, k) => q.y - quadros[k].y);
     const chegou = andou.findLastIndex((v) => v);
     const dura = chegou / 60;
-    const media = (quadros.at(-1).y - paradas[i - 1]) / chegou;
+    const media = (quadros.at(-1).y - quadros[0].y) / chegou;
     const cheia = Math.max(...andou);
     if (dura < 1.4 || dura > 5.5) anota(`a passagem de uma cena à outra dura ${dura.toFixed(1)} s (o combinado é de 1,5 a 5,5)`, aqui);
     if (cheia > media * 1.8 + 1 || andou.some((v, k) => v < 0 || (k && Math.abs(v - andou[k - 1]) > cheia * 0.2 + 1.5))) anota('a página anda aos trancos no meio da passagem', aqui);
-    const meio = quadros[Math.round(chegou / 2)];
-    if (meio.cima < topo || meio.baixo < 50) anota('as faixas de cinema não fecham durante a passagem', aqui);
-    if (quadros.some((q) => q.cima + q.baixo > tela[1] * 0.5)) anota('as faixas de cinema escondem a cena durante a passagem', aqui);
-    if (quadros.some((q) => q.some)) anota('as faixas de cinema passam na frente dos botões', aqui);
-    if (quadros.at(-1).fecha || quadros.findLastIndex((q) => q.fecha) > chegou + 45) anota('a página chega e as faixas de cinema demoram a abrir', aqui);
+    limpa(quadros, aqui);
     const cedo = quadros.findIndex((q) => q.riscado > quadros[0].riscado);
     if (cedo >= 0 && cedo < chegou - 36) anota(`o risco passa ${((chegou - cedo) / 60).toFixed(1)} s antes de a cena chegar`, aqui);
   }
@@ -1072,11 +1071,12 @@ async function filme(tela) {
     const link = (await p.isVisible(`.topo a[href="#${alvo}"]:not(.nome)`)) ? `.topo a[href="#${alvo}"]:not(.nome)` : `.rodape a[href="#${alvo}"]`;
     if (link.startsWith('.rodape')) await p.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
     await anda(p, 0.5);
-    const { quadros } = await passa(link);
+    const quadros = await passa(link);
     const aqui = `${nome}, ${link}`;
-    if (quadros.some((q, k) => k && Math.abs(q.y - quadros[k - 1].y) > 2 && q.cima + q.baixo < tela[1])) anota('o link troca de cena com as faixas ainda abertas', aqui);
-    if (!quadros.some((q) => q.cima + q.baixo >= tela[1])) anota('o link não fecha as faixas para trocar de cena', aqui);
-    if (quadros.at(-1).fecha || quadros.findLastIndex((q) => q.fecha) > CORTE * 60) anota('o link troca de cena e as faixas demoram a abrir', aqui);
+    if (quadros.filter((q, k) => k && Math.abs(q.y - quadros[k - 1].y) > 2).length > 1) anota('o link passa correndo pelas cenas do meio', aqui);
+    const fusao = quadros.find((q) => q.fusao)?.fusao ?? 0;
+    if (fusao < 500 || fusao > 1600) anota(`uma cena não se funde na outra com calma: ${(fusao / 1000).toFixed(1)} s (o combinado é perto de 1 s)`, aqui);
+    limpa(quadros, aqui);
     const falta = await longe(p, alvo);
     if (Math.abs(falta) > 2) anota(`o link para a ${falta}px do lugar`, aqui);
     if ((await p.evaluate(() => location.hash)) !== `#${alvo}`) anota('o link não muda o endereço da página', aqui);
@@ -1085,13 +1085,13 @@ async function filme(tela) {
   await p.keyboard.press('Tab');
   if (!(await p.evaluate(() => document.activeElement.closest('#projetos, #projetos ~ *')))) anota('depois de um link da página, a tecla Tab volta para o começo do site', nome);
 
-  // o desenho para no meio de uma passagem: as faixas saem da frente e a página continua obedecendo
+  // o desenho para no meio de uma passagem: a página continua obedecendo
   await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await anda(p, 0.5);
   await p.click('.continua');
   await anda(p, 1);
-  if (!(await p.evaluate(() => !document.querySelector('.cinema').hidden && __teste.gesto.indo))) anota('a passagem não começa com o clique em Continuar', nome);
-  if (!(await p.waitForFunction(() => document.querySelector('.cinema').hidden, null, { timeout: 5000 }).catch(() => null))) anota('se o desenho das cenas parar no meio da passagem, as faixas de cinema ficam na frente da página', nome);
+  if (!(await p.evaluate(() => __teste.gesto.indo))) anota('a passagem não começa com o clique em Continuar', nome);
+  await p.waitForTimeout(1500);
   const antes = await p.evaluate(() => scrollY);
   await p.click('.continua', { timeout: 3000 }).catch(() => {});
   if (!(await p.waitForFunction((y) => scrollY > y + innerHeight * 0.3, antes, { timeout: 5000 }).catch(() => null))) anota('se o desenho das cenas parar, o botão Continuar para junto', nome);
@@ -1113,7 +1113,7 @@ async function desvio() {
   };
   await sai();
   await p.evaluate(() => document.querySelector('.topo a[href="#projetos"]').click());
-  await anda(p, CORTE);
+  await troca(p);
   if (Math.abs(await longe(p, 'projetos')) > 2) anota('o clique em um link do menu se perde', nome);
   await sai();
   await p.evaluate(() => {
@@ -1137,7 +1137,7 @@ async function menu() {
   await comeca(p);
   for (const alvo of ['servicos', 'projetos', 'sobre', 'contato']) {
     await p.click(`.topo nav a[href="#${alvo}"]`);
-    await anda(p, CORTE);
+    await troca(p);
     const falta = await longe(p, alvo);
     const marcado = await p.evaluate(() => [...document.querySelectorAll('.topo a[aria-current]')].map((e) => e.hash.slice(1)).join());
     if (Math.abs(falta) > 2) anota(`o menu para a ${falta}px do lugar de #${alvo}`, 'menu');
@@ -1147,7 +1147,7 @@ async function menu() {
   await p.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
   await anda(p, 0.6);
   await p.click('.rodape a[href="#inicio"]');
-  await anda(p, CORTE);
+  await troca(p);
   if ((await p.evaluate(() => scrollY)) > 2) anota('"Voltar ao topo" não chega ao começo da página', 'menu');
   const mortos = await p.$$eval('a[href^="#"]', (l) => l.filter((a) => a.hash.length > 1 && !document.getElementById(a.hash.slice(1))).map((a) => a.hash));
   for (const m of mortos) anota(`link para uma parte que não existe: ${m}`, 'menu');
@@ -1249,7 +1249,7 @@ async function conta(tela, numero) {
   const mensagem = (t) => new URL(t).searchParams.get('text');
   let l = await link();
   if (!mensagem(l.href)?.includes('176 horas por mês')) anota('a conta das horas não chega à mensagem do WhatsApp', nome);
-  await anda(p, CORTE);
+  await troca(p);
   if (Math.abs(await longe(p, 'contato')) > 2) anota('o botão da conta não leva ao contato', nome);
   await p.fill('#tarefa', 'copio pedidos & notas para a planilha.');
   l = await link();
@@ -1502,9 +1502,8 @@ async function parada(nome, tela, opcoes, prepara, espera = 700) {
   );
   for (const t of some) anota(`título escondido: "${t}"`, nome);
   // os botões que passam a página e o campo do contato só aparecem onde eles funcionam
-  const { campo, botao, faixas, ligou } = await p.evaluate(() => ({ campo: document.querySelector('#tarefa').offsetHeight > 0, botao: document.querySelector('.continua').offsetHeight > 0, faixas: document.querySelector('.cinema').getClientRects().length > 0, ligou: document.querySelector('.rodape [data-zap]').search !== '' }));
+  const { campo, botao, ligou } = await p.evaluate(() => ({ campo: document.querySelector('#tarefa').offsetHeight > 0, botao: document.querySelector('.continua').offsetHeight > 0, ligou: document.querySelector('.rodape [data-zap]').search !== '' }));
   if (botao !== ligou) anota(ligou ? 'o botão Continuar sumiu' : 'o botão Continuar aparece, mas não funciona', nome);
-  if (faixas) anota('as faixas de cinema aparecem na página parada', nome);
   if (botao) {
     const chega = (certo) => p.waitForFunction(certo, null, { timeout: 4000 }).catch(() => null);
     await p.click('.continua');

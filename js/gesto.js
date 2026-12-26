@@ -1,15 +1,14 @@
 // As páginas passam como um filme. Os botões "Voltar" e "Continuar", um giro da rodinha ou as teclas de página levam de uma parada à outra
-// (js/paradas.js): as faixas de cinema fecham, a câmera anda, a cena seguinte se apresenta e as faixas abrem.
-// Um link da própria página, como "Contato" no menu, é um corte: as faixas se encontram e abrem já na cena pedida.
+// (js/paradas.js): a câmera anda com calma e a cena seguinte se apresenta quando ela chega.
+// Um link da própria página, como "Contato" no menu, é uma fusão: uma cena some enquanto a outra aparece, sem passar pelas do meio.
 // No toque a página rola com o dedo, como sempre. Aqui só termina a passagem que ficou pela metade.
 import { bordaDe, paradas, topoDe } from './paradas.js';
-import { $, $$, amortece, prende, suave } from './util.js';
+import { $, $$, amortece, prende } from './util.js';
 
 // Em segundos. Para as páginas passarem mais devagar, aumente os dois primeiros
 const FILME = 2.6; // por tela de altura, quando a cena presa na tela conta a história
 const TROCA = [1.4, 1]; // de uma cena a outra: para sair e chegar, e mais este tanto por tela de altura
 const LIMITES = [1.6, 5.2]; // a passagem mais curta e a mais longa
-const [FECHA, ESCURO, ABRE] = [0.5, 0.4, 0.6]; // as faixas de cinema. No escuro, só no corte, a página muda de lugar
 const PAUSA = 220; // ms sem girar: o gesto acabou
 const DESCANSO = 300; // ms em que a cena que acabou de chegar não vai embora, mesmo com a pessoa ainda girando
 const PRESSA = 2.4; // quem insiste no meio do caminho vai mais depressa
@@ -39,9 +38,6 @@ export class Gesto {
     this.continua.addEventListener('click', (e) => e.detail < 2 && this.pede(1));
     this.volta.addEventListener('click', (e) => e.detail < 2 && this.pede(-1));
     this.outros = $$('.conta .botao, .contato .botao');
-    this.cinema = $('.cinema');
-    this.fechou = this.tapou = 0; // quanto as faixas já fecharam, no filme e no corte
-    this.corte = null;
     this.viagem = null;
     this.giro = { quando: -1e9, sentido: 0 };
     this.livre = 0;
@@ -68,8 +64,7 @@ export class Gesto {
 
   /** Alguém pediu a cena seguinte (1) ou a anterior (-1). Quem já está indo para lá só se apressa. */
   pede(sentido) {
-    if (this.corte) return true;
-    if (this.viagem?.sentido !== sentido) return this.vai(sentido);
+    if (this.viagem?.sentido !== sentido || this.#parou) return this.vai(sentido);
     this.viagem.pressa = PRESSA;
     return true;
   }
@@ -110,10 +105,8 @@ export class Gesto {
       this.viagem = null; // ou foi a pessoa que a pôs em outro lugar
     }
     dt = Math.min(dt, 0.1);
-    if (this.corte) this.#corta(dt);
-    else if (this.viagem) this.#viaja(dt, agora);
+    if (this.viagem) this.#viaja(dt, agora);
     else this.#termina(agora);
-    this.#faixas(dt);
     this.#mostra(pronto);
   }
 
@@ -133,59 +126,30 @@ export class Gesto {
     this.#acena();
   }
 
-  /** Um link da página. Com Ctrl e os outros botões do mouse, ou se a pessoa já está lá, ele é só do navegador. */
+  /**
+   * Um link da página. Quem leva a pessoa é o navegador, com o endereço e o foco, direto na parada das cenas que fica ali: a parte só
+   * diz a ele onde. Se ele não souber fundir uma cena na outra, a troca é na hora. Com Ctrl e os outros botões do mouse, ou se a pessoa
+   * já está lá, o link é só dele.
+   */
   #link(e) {
     const link = e.target.closest?.('a[href^="#"]:not(.pula)');
-    if (!link || this.corte?.foi) return;
+    if (!link || this.trocando) return;
     this.viagem = null;
     if (this.#parou || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    if (Math.abs($(link.hash)?.getBoundingClientRect().top ?? 0) < innerHeight * 0.12) return;
+    const parte = $(link.hash);
+    const topo = topoDe(parte);
+    const perto = innerHeight * 0.12;
+    if (!parte || Math.abs(topo - scrollY) < perto) return;
+    const parada = this.paradas().find((p) => Math.abs(p.y - topo) < perto);
+    parte.style.scrollMarginTop = `${topo - (parada?.y ?? topo) - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)}px`;
     e.preventDefault();
-    this.corte = { link, t: 0 };
-  }
-
-  /**
-   * O corte: as cenas do meio não passam correndo. Quem leva a página é o navegador, no escuro, com o endereço e o foco.
-   * Logo depois ela é posta na parada que fica ali, para a cena abrir como quem passa por ela a vê.
-   */
-  #corta(dt) {
-    const { corte } = this;
-    corte.t += dt;
-    if (!corte.foi && corte.t > FECHA) {
-      corte.foi = true;
-      corte.link.click();
-    } else if (!corte.certa && corte.t > FECHA + ESCURO / 2) {
-      corte.certa = true;
-      const topo = scrollY + ($(corte.link.hash)?.getBoundingClientRect().top ?? 0);
-      const parada = this.paradas().find((p) => Math.abs(p.y - topo) < innerHeight * 0.12);
-      scrollTo({ top: parada?.y ?? topo, behavior: 'instant' });
-    } else if (corte.t > FECHA + ESCURO) this.corte = null;
-  }
-
-  /** As faixas fecham quando a página começa a andar sozinha e abrem um pouco antes de ela chegar. A linha é o filme inteiro. */
-  #faixas(dt) {
-    this.fechou = prende(this.fechou + (this.falta > ABRE * 0.8 ? dt / FECHA : -dt / ABRE));
-    this.tapou = prende(this.tapou + (this.corte ? dt / FECHA : -dt / ABRE));
-    const abertas = !this.fechou && !this.tapou;
-    if (abertas && this.cinema.hidden) return;
-    const passou = scrollY / (document.documentElement.scrollHeight - innerHeight);
-    this.passou = this.cinema.hidden ? passou : amortece(this.passou, passou, 9, dt);
-    if (this.cinema.hidden !== abertas) {
-      this.cinema.hidden = abertas;
-      clearInterval(this.guarda);
-      if (!abertas) this.guarda = setInterval(() => this.#socorre(), 1500);
-    }
-    const { style } = this.cinema;
-    style.setProperty('--fechou', suave(this.fechou).toFixed(4));
-    style.setProperty('--tapou', suave(this.tapou).toFixed(4));
-    style.setProperty('--passou', this.passou.toFixed(4));
-  }
-
-  /** O desenho das cenas parou no meio do caminho: as faixas não podem ficar na frente da página. Com a aba escondida, é só uma pausa. */
-  #socorre() {
-    if (document.hidden || !this.#parou) return;
-    this.viagem = this.corte = null;
-    this.cinema.hidden = true;
+    const troca = () => {
+      this.trocando = true; // este clique é do navegador
+      link.click();
+      this.trocando = false;
+    };
+    if (document.startViewTransition) document.startViewTransition(troca).ready.catch(() => {}); // com a aba escondida, ele troca sem fundir
+    else troca();
   }
 
   /** A página está andando sozinha? Então ela e o desenho mudam no mesmo quadro. */
@@ -235,8 +199,7 @@ export class Gesto {
     giro.pico = Math.max(giro.pico, forca);
     const firme = forca > giro.pico * 0.5;
     let vale = true;
-    if (this.corte) giro.valeu = true;
-    else if (this.viagem) {
+    if (this.viagem) {
       const { viagem } = this;
       if (viagem.sentido !== sentido) vale = giro.soma < 10 || this.vai(sentido);
       else {

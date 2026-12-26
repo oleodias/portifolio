@@ -55,7 +55,7 @@ main, .rodape { position: relative; z-index: 1; }
 }
 
 /* Voltar e Continuar: os botões que passam as páginas (js/gesto.js). Laranja, para Continuar não ser confundido com o do WhatsApp */
-.passa { position: fixed; right: var(--margem); bottom: 28px; z-index: 22; display: flex; gap: 10px; pointer-events: none; } /* só o botão que aparece segura o clique */
+.passa { position: fixed; right: var(--margem); bottom: 28px; z-index: 15; display: flex; gap: 10px; pointer-events: none; } /* só o botão que aparece segura o clique */
 .passa[hidden] { display: none; }
 .passa .botao { gap: 12px; padding: 8px 20px 8px 24px; border: 0; background: var(--laranja); font: 500 18px/1.5 var(--texto); cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(20px); transition: opacity .35s, transform .5s var(--solta), visibility 0s .35s; }
 .passa:not(.licenca) .mostra { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; pointer-events: auto; }
@@ -71,13 +71,8 @@ main, .rodape { position: relative; z-index: 1; }
 .passa :focus-visible { outline: 3px solid var(--creme); outline-offset: 0; box-shadow: 0 0 0 6px var(--preto); }
 @media (max-height: 720px) { .passa { bottom: 16px; } .passa .botao { min-height: 48px; } }
 
-/* Faixas de cinema: fecham enquanto a página anda sozinha e, em um corte, até se encontrarem. A linha entre elas é o filme inteiro: mostra quanto já passou */
-.cinema { --faixa: 108px; --visto: max(var(--fechou) * var(--faixa), var(--tapou) * 50.2vh); }
-.cinema > i { position: fixed; left: 0; right: 0; top: 0; z-index: 21; height: 51vh; background: #000; transform: translateY(calc(var(--visto) - 100%)); will-change: transform; }
-.cinema > i + i { top: auto; bottom: 0; transform: translateY(calc(100% - var(--visto))); }
-.cinema > i + i::before, .cinema b { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: #33221a; }
-.cinema b { background: linear-gradient(90deg, #7a1500, var(--laranja) 70%, #ffd09a); transform: scaleX(var(--passou)); transform-origin: 0 0; }
-@media (max-height: 720px) { .cinema { --faixa: 80px; } }
+/* Um link da página: uma cena some enquanto a outra aparece */
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .9s; }
 
 /* Setas: para fora do site e de volta ao topo */
 .fora::after, .elo[target]::after, .sobe::after { content: ''; display: inline-block; width: .56em; height: .56em; margin-left: .3em; background: currentColor; -webkit-mask: var(--seta) center / contain no-repeat; mask: var(--seta) center / contain no-repeat; }
@@ -403,7 +398,6 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .passa .botao { min-height: 48px; padding: 8px 16px 8px 18px; font-size: 17px; }
   .passa .anterior { padding: 8px 16px; }
   .anterior span { position: absolute; clip-path: inset(50%); } /* só a seta: o leitor de tela ainda diz "Voltar" */
-  .cinema { --faixa: 80px; }
   .relogio { display: flex; font-size: 15px; }
   .capa { height: 210vh; }
   .capa .ceu-parado { background: radial-gradient(150% 76% at 27% -4%, #ff8400 24%, #ff6500 49%, #f04b00 62%, #8f1600 91%, #620200 107%, #4a0000 122%); }
@@ -508,7 +502,6 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .servico, .lista a, .linha-projeto, .sobre-texto, .contato-texto { padding-right: 70px; }
   .servico { column-gap: 32px; }
   .passo:first-child { padding-left: 70px; padding-right: 70px; }
-  .cinema { --faixa: 56px; }
   .topo { height: 56px; font-size: 16px; }
   .topo nav { gap: 22px; }
   .frase { top: 58px; font-size: min(9.4vw, 17.5vh); font-size: min(9.4vw, 17.5svh); }
