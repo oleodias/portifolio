@@ -37,7 +37,6 @@
 </head>
 <body>
 <a class="pula" href="#servicos">Pular para os serviços</a>
-<canvas id="palco" aria-hidden="true"></canvas>
 
 <header class="topo" data-tom="escuro">
   <a class="nome" href="#inicio">Leonardo Dias Caumo</a>
@@ -49,8 +48,15 @@
     <a class="chama" href="#contato">Contato</a>
   </nav>
 </header>
+<!-- Os botões que passam as páginas: js/gesto.js -->
+<div class="passa" hidden>
+  <button class="botao anterior" type="button"><i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11.4v-10M1.4 6 6 1.4 10.6 6"/></svg></i> <span>Voltar</span></button>
+  <button class="botao continua" type="button"><span class="rotulo"><span>Continuar</span><span>Créditos</span></span> <i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .6v10M1.4 6 6 10.6 10.6 6"/></svg></i></button>
+</div>
 
 <main>
+
+<div class="trilho-do-palco" aria-hidden="true"><canvas id="palco"></canvas></div>
 
 <section class="capa" id="inicio">
   <div class="capa-fixa">
@@ -95,7 +101,6 @@
         <p class="nota">n8n, Python, SQL, React e Node.js</p>
       </div>
       <p class="local">Encantado, RS</p>
-      <p class="convite" aria-hidden="true">Role e entre na minha cabeça</p>
     </div>
   </div>
 </section>
@@ -105,6 +110,8 @@
     <div class="passo">
       <h2 id="t-pilha">Toda empresa tem uma pilha dessas.</h2>
       <p>Planilha, pedido, nota, relatório. Copiar de um lado, colar no outro e conferir de novo.</p>
+      <!-- Só aparece no celular que pede permissão para usar o sensor de movimento: js/balanco.js -->
+      <button class="botao balanca" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7.5" y="3.5" width="9" height="17" rx="1.8"/><path d="M3.6 8.5a8 8 0 0 0 0 7M20.4 8.5a8 8 0 0 1 0 7"/></svg> Mover as folhas com o celular</button>
     </div>
     <div class="passo">
       <h2>Dá para ela andar sozinha.</h2>
@@ -127,7 +134,7 @@
       <p>Faço os programas que a sua empresa já usa passarem a informação um para o outro, sem ninguém no meio copiando e colando. Uso n8n, Python e SQL.</p>
     </div>
     <div class="demo fluxo" role="img" aria-label="Exemplo: um pedido chega por e-mail, o robô lê os dados, lança no sistema e avisa o cliente pelo WhatsApp.">
-      <svg class="fios-fluxo" aria-hidden="true"><path class="trilho"></path><path class="corrente"></path></svg>
+      <svg class="fios" aria-hidden="true"><path class="trilho"></path><path class="corrente"></path></svg>
       <div class="peca p-email"><b>E-mail</b><span class="assunto">Pedido 1042</span><span>Bom dia! Preciso de 12 caixas, entrega na sexta. Obrigada, Marina.</span></div>
       <div class="peca p-leitura"><b>Leitura</b><dl><div><dt>Pedido</dt><dd>1042</dd></div><div><dt>Quantidade</dt><dd>12 caixas</dd></div><div><dt>Entrega</dt><dd>sexta</dd></div></dl></div>
       <div class="peca p-sistema"><b>Sistema</b><ul><li><span>1040</span><i>entregue</i></li><li><span>1041</span><i>separando</i></li><li class="nova"><span>1042</span><i>novo</i></li></ul></div>
@@ -139,11 +146,28 @@
   <article class="servico inverte">
     <div class="servico-texto">
       <h2>Sistemas internos</h2>
-      <p class="antes"><s class="risca">controle_final_v7_AGORA_VAI.xlsx</s></p>
-      <p class="agora">Uma tela só, com login e histórico.</p>
+      <p class="antes"><s class="risca">Mudar a planilha e avisar um por um.</s></p>
+      <p class="agora">Você marca e o sistema faz o resto.</p>
       <p>A planilha que todo mundo mexe vira um sistema simples: cada pessoa entra com a própria senha, vê o que precisa e fica registrado quem mudou o quê.</p>
     </div>
-    <div class="demo quadro" role="img" aria-label="Exemplo: as linhas de uma planilha bagunçada viram, uma a uma, os cartões de um sistema organizado."></div>
+    <div class="demo sistema" role="group" aria-label="Exemplo: uma pessoa marca o pedido e o sistema faz as outras quatro tarefas sozinho.">
+      <svg class="fios" aria-hidden="true"><path class="trilho"></path><path class="corrente"></path></svg>
+      <div class="peca p-pedido">
+        <p class="barra-sistema"><b>Pedidos</b><span>João <span>entrou às 8h02</span></span></p>
+        <div class="pedido"><p><b>Pedido 1042</b> Marina, 12 caixas</p><button class="marca" type="button" disabled><span>Já separei</span><span>Separado</span></button></div>
+      </div>
+      <div class="sozinho">
+        <b>O sistema faz sozinho:</b>
+        <ul>
+          <li class="etapa"><span>Tira 12 do estoque</span><i><span class="so-leitor">de </span><s>60</s><span class="so-leitor"> para</span> 48 caixas</i></li>
+          <li class="etapa"><span>Avisa o motorista</span><i>entrega sexta, 8h</i></li>
+          <li class="etapa"><span>Avisa a Marina</span><i class="balao">Seu pedido sai na sexta.</i></li>
+          <li class="etapa"><span>Anota quem fez</span><i>João, 9h14</i></li>
+        </ul>
+      </div>
+      <span class="pacote" aria-hidden="true"></span>
+      <span class="ponteiro" aria-hidden="true"><svg viewBox="0 0 20 24"><path d="M2 2l15.5 11.2-7.3 1.1L6.4 21z"></path></svg><b>João</b></span>
+    </div>
   </article>
 
   <article class="servico">
@@ -191,7 +215,7 @@
         <p class="antes"><s class="risca">Slides montados à mão, projeto por projeto, a cada reunião.</s></p>
         <p class="agora">Um clique e a apresentação está pronta.</p>
         <p>A equipe de pesquisa e desenvolvimento preenche o andamento de cada produto no navegador. O editor guarda na nuvem, registra o histórico e gera o PowerPoint com a cara da marca.</p>
-        <p class="ficha">Em teste com a equipe. JavaScript, Supabase e PptxGenJS. <a class="elo" href="https://github.com/oleodias/divine-example" target="_blank" rel="noopener">Ver o projeto</a></p>
+        <p class="ficha"><span>Em teste com a equipe. JavaScript, Supabase e PptxGenJS.</span> <a class="elo" href="https://github.com/oleodias/divine-example" target="_blank" rel="noopener">Ver o projeto</a></p>
       </div>
       <div class="divine-palco">
         <div class="editor"><img src="img/divine-editor.webp" width="1400" height="875" alt="Editor de projetos da Divine: lista de produtos à esquerda, formulário e cronograma à direita" loading="lazy" decoding="async"><span class="alvo" aria-hidden="true"></span></div>
@@ -214,7 +238,7 @@
 </section>
 
 <section class="sobre" id="sobre" aria-labelledby="t-sobre">
-  <div class="vale" role="img" aria-label="Encantado pouco antes do amanhecer: o Cristo Protetor de costas, iluminado, no alto do morro; embaixo, o rio Taquari e as luzes da cidade"></div>
+  <div class="vale" role="img" aria-label="Encantado pouco antes do amanhecer: o Cristo Protetor de costas, iluminado, no alto do morro; embaixo, o rio Taquari e as luzes da cidade"><canvas></canvas></div>
   <div class="sobre-texto">
     <h2 id="t-sobre">Muito prazer, eu sou daqui.</h2>
     <p>Sou o Leonardo, de Encantado, no Rio Grande do Sul. No dia a dia crio automações que eliminam tarefas manuais e repetitivas: relatórios, consultas a banco de dados, rotinas fiscais, envio de comunicações e integração entre sistemas.</p>
@@ -248,6 +272,7 @@
         <li><a href="#servicos">Serviços</a></li>
         <li><a href="#projetos">Projetos</a></li>
         <li><a href="#sobre">Sobre</a></li>
+        <li class="sem-menu"><a href="#contato">Contato</a></li>
         <li class="volta"><a class="sobe" href="#inicio">Voltar ao topo</a></li>
       </ul>
     </nav>

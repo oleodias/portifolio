@@ -18,15 +18,16 @@ export class Contato {
   }
 
   mede() {
-    const s = this.secao.getBoundingClientRect();
     const f = this.figura.getBoundingClientRect();
     this.w = innerWidth;
-    this.h = innerHeight;
     this.celular = umaColuna();
-    this.topo = s.top + scrollY;
-    this.alto = s.height;
     this.lugar = { x: f.left, y: 0, escala: f.width / 1672, h: f.height };
     this.peito = 285 * this.lugar.escala; // o que sobra embaixo do queixo: é até onde vão os riscos do rodapé
+  }
+
+  /** Falta menos de uma tela para ele aparecer. */
+  perto() {
+    return this.secao.getBoundingClientRect().top < innerHeight * 2;
   }
 
   visivel() {
@@ -36,30 +37,37 @@ export class Contato {
 
   quadro(e, saida) {
     const { w, lugar, tarefa } = this;
-    const { h } = e;
     tarefa.agora = e.tempo;
-    const s = this.secao.getBoundingClientRect(); // ao vivo: o campo cresce enquanto a pessoa escreve
-    const entrou = prende((h - s.top) / h);
-    // no computador a página abre em cima da figura, que fica parada até o rodapé chegar e sobe com ele;
-    // no celular ela acompanha a página o tempo todo, para nunca passar atrás do texto
-    lugar.y = (this.celular ? s.bottom : Math.min(h, s.bottom)) - lugar.h;
+    const comeco = this.secao.getBoundingClientRect().top;
+    this.desde = Math.max(comeco, 0); // acima daqui, quem aparece é o Sobre
+    const entrou = prende((e.h - comeco) / e.h);
+    // no computador a página abre em cima da figura: a tela de luz fica parada até o rodapé chegar e sobe com ele; no celular ela tem
+    // o tamanho da parte e anda com o texto, para a figura nunca passar atrás dele. Quem cuida disso é o css (#palco.na-pagina).
+    // Aqui tudo é contado do começo da tela de luz, e não do topo da janela
+    const tela = this.ceu.gl.canvas.getBoundingClientRect();
+    const h = tela.height || e.h;
+    lugar.y = h - lugar.h; // a figura pisa no fim dela
 
     const { olhar } = this;
-    const mouse = e.mouse;
-    if (e.tempo - tarefa.escreveu < 2.6) olhar.mira(tarefa.ponta(), lugar);
-    else if (mouse.ativo) olhar.mira([mouse.x, mouse.y], lugar);
-    else if (tarefa.escrevendo) olhar.mira(tarefa.ponta(), lugar);
-    else olhar.distrai(e.tempo);
+    const { mouse, balanco } = e;
+    const mira = ([x, y]) => olhar.mira([x, y - tela.top], lugar);
+    if (e.tempo - tarefa.escreveu < 2.6) mira(tarefa.ponta());
+    else if (mouse.ativo) mira([mouse.x, mouse.y]);
+    else if (tarefa.escrevendo) {
+      const [x, y] = tarefa.ponta();
+      mira([x + balanco.x * w * 0.7, y + balanco.y * e.h * 0.4]); // o celular pende, e ele olha mais para lá
+    } else olhar.distrai(e.tempo, balanco);
     // concorda com a cabeça quando a tarefa é riscada
     const sim = e.tempo - tarefa.riscou - 0.15;
     olhar.soma = sim > 0 && sim < 1.1 ? Math.sin((sim / 1.1) * Math.PI * 4 - Math.PI / 2) * 0.05 * (1 - sim / 1.1) + 0.05 * (1 - sim / 1.1) : 0;
     const pose = olhar.anda(e.dt, e.tempo);
 
     const nasce = suave(faixa(entrou, 0.15, 1));
-    // o sol nasce na frente do rosto, preso à figura
+    // o sol nasce na frente do rosto, preso à figura. Ele está longe: com o celular inclinado, anda para o lado contrário
     this.sobe = amortece(this.sobe ?? 0, nasce, 6, e.dt);
-    this.sol[0] = this.celular ? 0.7 : 0.386;
-    this.sol[1] = (lugar.y + lugar.h * (this.celular ? 0.5 : 0.6)) / h + (1 - this.sobe) * 0.5;
+    this.sol[0] = (this.celular ? 0.7 : 0.386) - balanco.x * 0.05;
+    const janela = e.h / h; // o tamanho do sol é medido pela janela
+    this.sol[1] = (lugar.y + lugar.h * (this.celular ? 0.5 : 0.6)) / h + ((1 - this.sobe) * 0.5 - balanco.y * 0.03) * janela;
     const foco = [0, 0];
     this.ceu.desenha(
       {
@@ -83,7 +91,7 @@ export class Contato {
         corSol: SOL,
         exposicao: 1,
         grao: 0.1,
-        raioDoSol: 0.3,
+        raioDoSol: 0.3 * janela,
         forcaRaios: 0.75,
         forcaTexto: 0,
         piso: 0.8,
@@ -92,7 +100,7 @@ export class Contato {
         borda: 0.5,
         relevo: 0.12,
         luzes: [0.5, 1.1, 0.5],
-        disco: { forca: 0.94, x: this.sol[0], y: this.sol[1], r: this.celular ? 0.11 : 0.135, cor: [1, 0.95, 0.83] },
+        disco: { forca: 0.94, x: this.sol[0], y: this.sol[1], r: (this.celular ? 0.11 : 0.135) * janela, cor: [1, 0.95, 0.83] },
       },
       saida,
     );

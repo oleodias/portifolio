@@ -9,7 +9,7 @@ import { faixa, prende, suave } from './util.js';
 // Pontos do corpo usados pelo movimento.
 const GOLA = { x: 352, y: 648 }; // onde o pescoço sai da camisa
 const NUCA = { x: 408, y: 532 }; // onde o crânio apoia no pescoço
-const OLHO = { x: 640, y: 380 };
+export const OLHO = { x: 640, y: 380 };
 const MEIO_DA_CABECA = { x: 470, y: 330 };
 
 /** Lê o atributo d (M, L, C, Q, Z, H, V, maiúsculos ou minúsculos) em polilinhas. */

@@ -66,15 +66,21 @@ export function marcaEntradas() {
   grupo('.lista a, .linha-projeto', 0.12, 0);
 }
 
-/** Esconde pouco antes de entrar na tela e solta quando entra. */
-export function entradas() {
+/*
+ * As entradas e os riscos acontecem conforme a pessoa rola. Quando é a página que anda sozinha, eles esperam a câmera estar chegando:
+ * espera() diz se ela ainda está longe. As duas funções devolvem quem mostra tudo o que está à vista, para quando a página chega ou para.
+ * resto é o que ela ainda vai andar, em px.
+ */
+
+/** Esconde pouco antes de entrar na tela e solta quando entra. Os títulos não esperam: sobem junto com a câmera. */
+export function entradas(espera) {
+  const mostra = (e) => {
+    e.classList.remove('pronta');
+    solta.unobserve(e);
+  };
   const solta = new IntersectionObserver(
     (es) => {
-      for (const e of es)
-        if (e.isIntersecting) {
-          e.target.classList.remove('pronta');
-          solta.unobserve(e.target);
-        }
+      for (const e of es) if (e.isIntersecting && (e.target.dataset.entra || !espera())) mostra(e.target);
     },
     { rootMargin: '0px 0px -12% 0px' },
   );
@@ -96,19 +102,27 @@ export function entradas() {
     { rootMargin: '0px 0px 45% 0px' },
   );
   for (const e of $$('[data-entra]')) arma.observe(e);
+  return (resto = 0) => {
+    // quem está escondido fica um pouco abaixo do próprio lugar
+    for (const e of $$('.pronta')) if (e.getBoundingClientRect().top - resto < innerHeight + 40) mostra(e);
+  };
 }
 
 /** O risco passa quando o texto chega ao meio da tela. */
-export function riscos(escolha) {
+export function riscos(escolha, espera) {
+  const risca = (e) => {
+    e.classList.add('riscado');
+    olho.unobserve(e);
+  };
   const olho = new IntersectionObserver(
     (es) => {
-      for (const e of es)
-        if (e.isIntersecting) {
-          e.target.classList.add('riscado');
-          olho.unobserve(e.target);
-        }
+      for (const e of es) if (e.isIntersecting && !espera()) risca(e.target);
     },
     { rootMargin: '0px 0px -34% 0px', threshold: 0.6 },
   );
-  for (const e of $$(escolha)) olho.observe(e);
+  const todos = $$(escolha);
+  for (const e of todos) olho.observe(e);
+  return (resto = 0) => {
+    for (const e of todos) if (!e.classList.contains('riscado') && e.getBoundingClientRect().bottom - resto < innerHeight) risca(e);
+  };
 }

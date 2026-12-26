@@ -19,11 +19,17 @@
 
 Uma página só, que atravessa uma noite de trabalho. Começa às 18:30, no fim do expediente, passa pela papelada, amanhece com a tarefa riscada e termina às 8 horas, no novo expediente. O relógio no topo anda junto com a rolagem.
 
+**Um clique, uma cena.** Os botões **Voltar** e **Continuar** passam as páginas como um filme: a câmera anda com calma até a cena seguinte, a animação passa no caminho e os textos entram quando ela chega. Um giro da rodinha e as teclas Page Up e Page Down fazem o mesmo.
+
+**O celular na mão mexe nas cenas.** Quando a pessoa inclina o aparelho, as folhas escorregam, a luz corre e a silhueta olha para o lado que ficou mais baixo. A paisagem, os slides, as pilhas e as letras grandes vão junto. Mexer depressa faz vento nas folhas.
+
+Os links do menu são uma **fusão**: uma cena some enquanto a outra aparece. No celular a página também rola com o dedo, como sempre. A barra de rolagem e as setas do teclado ficam livres.
+
 | Parte | O que acontece |
 |---|---|
 | **Capa** | A silhueta vira a cabeça para onde o mouse vai. A luz passa por trás dela e das letras. |
 | **Papelada** | A câmera entra na cabeça. A pilha de papéis voa, se organiza e vira uma esteira. |
-| **Serviços** | Três demonstrações que funcionam: um pedido que anda sozinho, uma planilha que vira sistema e um site visto por dentro. |
+| **Serviços** | Três demonstrações que funcionam: um pedido que chega e se registra sozinho, um sistema em que a pessoa dá um clique e ele faz as outras tarefas, e um site visto por dentro. |
 | **A conta** | Dois controles mostram quantas horas por mês a tarefa repetida consome. |
 | **Projetos** | Divine Chocolates, Site da Ciamed e News Explorer. |
 | **Sobre** | Encantado antes do amanhecer, com o relevo, o rio Taquari e as ruas de verdade. A neblina e os carros andam, e o céu clareia para o lado do mouse. |
@@ -59,6 +65,10 @@ Abrir o `index.html` com dois cliques mostra a página parada, sem as animaçõe
 | Silhueta: cabelo, nariz, gola | desenho `<svg id="figura">` no `index.html`. Depois rode `node ferramentas/imagens.mjs`, que refaz o ícone e a imagem do link. |
 | Dias úteis usados na conta das horas | `js/conta.js`, em `DIAS_UTEIS` |
 | Horários e frases do relógio | começo de `js/topo.js` |
+| Tempo da passagem entre as cenas | começo de `js/gesto.js`, em `FILME` e `TROCA` |
+| Botões Voltar e Continuar | `css/estilo.css`, em `.passa` |
+| Movimento do celular | começo de `js/balanco.js`: `CHEIO` é o quanto inclinar, `VENTO` é o quanto mexer depressa. A profundidade das folhas é a `JANELA`, em `js/papeis.js`. |
+| Lugar onde a página para | `js/paradas.js`. Uma parte nova do site entra na lista "a página, de cima para baixo". |
 | Paisagem do Sobre: lugar do Cristo, postes, carros | começo de `js/vale.js`. Para mudar os desenhos, veja [A paisagem](#a-paisagem). |
 
 ---
@@ -70,9 +80,11 @@ HTML, CSS e JavaScript puros. Não tem instalação, não tem etapa de build e n
 | Arquivo | O que faz |
 |---|---|
 | `js/principal.js` | Liga tudo e escolhe a cena de cada altura da página |
+| `js/gesto.js`, `paradas.js` | Os botões Voltar e Continuar, a passagem de uma cena à outra, a troca pelos links e o lugar de cada parada |
 | `js/capa.js`, `silhueta.js`, `olhar.js` | A capa e a cabeça que segue o mouse |
+| `js/balanco.js` | O celular na mão: para que lado ele pende e a força do vento |
 | `js/ceu.js`, `gl.js` | O céu, a luz e os raios |
-| `js/palco.js`, `ritmo.js` | A nitidez de cada cena, conforme a tela e a força do aparelho |
+| `js/palco.js`, `ritmo.js` | Onde fica a tela das cenas e a nitidez delas, conforme a força do aparelho |
 | `js/papeis.js` | A papelada e a esteira |
 | `js/servicos.js`, `conta.js` | As demonstrações e a conta das horas |
 | `js/projetos.js`, `esteira.js` | Projetos e a faixa de tecnologias |
@@ -108,7 +120,9 @@ node ferramentas/imagens.mjs --vale
 
 ### Em aparelhos diferentes
 
-Quem prefere menos movimento ou está sem JavaScript vê a página inteira, parada. A silhueta usa todos os pontos da tela, no computador e no celular. Se o aparelho não acompanha, primeiro as cenas pesadas perdem um pouco de nitidez e, em último caso, os desenhos parados assumem.
+Quem prefere menos movimento ou está sem JavaScript vê a página inteira, parada. Com menos movimento, os botões pulam de uma parte à outra sem deslizar. A silhueta usa todos os pontos da tela, no computador e no celular. Se o aparelho não acompanha, primeiro as cenas pesadas perdem um pouco de nitidez e, em último caso, os desenhos parados assumem.
+
+O sensor de movimento só funciona em endereço `https`, como o do GitHub Pages. O Android costuma liberar sozinho. O iPhone só libera depois de um toque: nele aparece o botão **Mover as folhas com o celular**, na primeira cena das folhas. Quem não libera vê o site do mesmo jeito, sem essa parte. As leituras do sensor não saem do aparelho.
 
 ---
 
@@ -118,7 +132,7 @@ Quem prefere menos movimento ou está sem JavaScript vê a página inteira, para
 node ferramentas/conferir.mjs
 ```
 
-Abre o site em mais de dez tamanhos de tela, do celular ao computador, e responde "Tudo certo." ou a lista do que está errado: arquivo faltando, texto cortado, coberto ou difícil de ler, tela vazia, menu que para no lugar errado, rosto que muda de formato quando a cabeça vira, animação que pula, conta das horas errada e mensagem do WhatsApp diferente do que está na tela. Também testa computador lento, sem placa de vídeo e internet ruim.
+Abre o site em mais de dez tamanhos de tela, do celular ao computador, e responde "Tudo certo." ou a lista do que está errado: arquivo faltando, texto cortado, coberto ou difícil de ler, tela vazia, cena que não passa com um clique só, passagem com tranco, cena que não segue o celular na mão, menu que para no lugar errado, rosto que muda de formato quando a cabeça vira, animação que pula, conta das horas errada e mensagem do WhatsApp diferente do que está na tela. Também testa computador lento, sem placa de vídeo e internet ruim.
 
 Precisa do [Node](https://nodejs.org) 22 ou mais novo e do Playwright, que se instala uma vez:
 

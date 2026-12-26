@@ -1,4 +1,4 @@
-// A capa: a luz sobe, ele levanta a cabeça, o risco passa e depois tudo segue o mouse.
+// A capa: a luz sobe, ele levanta a cabeça, o risco passa e depois tudo segue o mouse ou, no celular, o jeito de segurar.
 // Ao rolar, "Trabalho manual" cai e a câmera entra no preto da cabeça.
 import { CEUS } from './ceu.js';
 import { Olhar } from './olhar.js';
@@ -19,7 +19,7 @@ export class Capa {
     this.textos = $('.capa-textos');
     this.frase = $('.frase');
     this.risco = $('.risco');
-    this.lado = [...$$('.lado > *'), $('.local'), $('.convite')];
+    this.lado = [...$$('.lado > *'), $('.local')];
     this.olhar = new Olhar();
     this.sol = [0.3, 1.3];
     this.t = 0;
@@ -59,6 +59,20 @@ export class Capa {
     this.tamanho = parseFloat(getComputedStyle(this.frase).fontSize);
     // título desenhado de novo, só para tapar o sol nos raios
     const q = this.frase.getBoundingClientRect();
+    // O texto claro precisa do vermelho escuro atrás: no celular em pé é o título; deitado, a frase de baixo. Em tela baixa ele fica
+    // perto da luz: o claro do céu acaba antes (raio), e a luz sobe, diminui e clareia menos (folga, de 0, encostado, a 1, longe).
+    // Deitado, o título é preto e precisa do claro até a ponta: quanto mais cedo o claro acaba, mais largo ele fica.
+    const claro = (this.celular ? q.top - base.top : $('.lado').offsetTop) / this.h;
+    if (this.celular) {
+      this.folga = faixa(claro - this.casa[1], 0.12, 0.4);
+      this.raio = [1.5, 0.37 + 0.39 * this.folga];
+    } else {
+      const deitado = this.h <= 500;
+      const alto = deitado ? prende((claro + 0.06) / 0.73) : 1;
+      this.folga = deitado ? 0.35 : 1;
+      this.raio = [1.22 + 1.8 * (1 - alto), alto];
+    }
+    this.casa[1] -= 0.12 * (1 - this.folga);
     const m = 0.5;
     const tela = document.createElement('canvas');
     const lx = q.left - base.left - 10;
@@ -103,7 +117,7 @@ export class Capa {
     const ti = this.inicio === null ? 0 : e.tempo - this.inicio;
     const p = prende((e.rolagem - this.topo) / this.altura);
     if (p > 0.02 && ti < FIM_DA_ENTRADA) this.inicio = e.tempo - FIM_DA_ENTRADA;
-    const mouse = e.mouse;
+    const { mouse, balanco } = e;
     const usaMouse = mouse.ativo && ti > FIM_DA_ENTRADA - 0.5;
 
     // ---- olhar
@@ -111,20 +125,22 @@ export class Capa {
     const olhar = this.olhar;
     if (usaMouse) olhar.mira([mouse.x, mouse.y], lugar);
     else if (ti > 1.5 && ti < FIM_DA_ENTRADA) olhar.mira([this.risca.x + this.risca.w * passaRisco, this.risca.y], lugar);
-    else if (ti >= FIM_DA_ENTRADA) olhar.distrai(e.tempo);
+    else if (ti >= FIM_DA_ENTRADA) olhar.distrai(e.tempo, balanco);
     else olhar.descansa();
     olhar.soma = 0.3 * (1 - vaiVem(faixa(ti, 0.55, 1.95))); // começa de cabeça baixa
     const pose = olhar.anda(e.dt, e.tempo);
     const mergulho = suave(faixa(p, 0.1, 0.5));
     for (const parte of ['avanca', 'inclina', 'tronco']) pose[parte] *= 1 - mergulho;
 
-    // ---- sol: nasce atrás dele e depois vai atrás do mouse
+    // ---- sol: nasce atrás dele e depois vai atrás do mouse, ou corre para o lado em que o celular pende
     const nasce = saiForte(faixa(ti, 0.1, 2.5));
-    const { casa } = this;
-    const vai = usaMouse ? [mouse.x / w, mouse.y / h] : [casa[0] + 0.03 * Math.sin(e.tempo * 0.23), casa[1] + 0.03 * Math.cos(e.tempo * 0.19)];
+    const { casa, folga } = this;
+    const vai = usaMouse
+      ? [mouse.x / w, mouse.y / h]
+      : [casa[0] + 0.03 * Math.sin(e.tempo * 0.23) + balanco.x * 0.34, casa[1] + 0.03 * Math.cos(e.tempo * 0.19) + balanco.y * 0.14 * folga];
     this.sol[0] = amortece(this.sol[0], vai[0], 3.4, e.dt);
     this.sol[1] = ti < 2.5 ? mistura(1.35, casa[1], nasce) : amortece(this.sol[1], vai[1], 3.4, e.dt);
-    const forca = this.brilho = amortece(this.brilho ?? 0, usaMouse ? 0.92 : 0.3, 2.4, e.dt);
+    const forca = this.brilho = amortece(this.brilho ?? 0, usaMouse ? 0.92 : 0.15 + 0.15 * folga + 0.5 * prende(Math.hypot(balanco.x, balanco.y)), 2.4, e.dt);
 
     // ---- câmera entra na cabeça
     const z = Math.exp(Math.log(13) * entra(faixa(p, 0.06, 0.92)));
@@ -148,13 +164,13 @@ export class Capa {
         pose,
         ceu: CEUS.tarde,
         centroCeu: [0.27 + (this.sol[0] - casa[0]) * 0.14, (this.celular ? -0.04 : -0.06) + (this.sol[1] - casa[1]) * 0.1],
-        raioCeu: this.celular ? [1.5, 0.76] : [1.22, 1],
+        raioCeu: this.raio,
         sol: [this.sol[0], this.sol[1] * naTela],
         brilho: forca * nasce,
         corSol: SOL,
         exposicao: suave(faixa(ti, 0.05, 1.9)),
         grao: 0.13,
-        raioDoSol: this.celular ? 0.24 : 0.3,
+        raioDoSol: (this.celular ? 0.24 : 0.3) * (0.5 + 0.5 * folga),
         forcaRaios: 1,
         forcaTexto: (1 - faixa(p, 0, 0.08)) * faixa(ti, 0.9, 1.7),
         poeira: 0.62 * nasce * (1 - faixa(p, 0.3, 0.6)),
@@ -188,6 +204,8 @@ export class Capa {
     const { mouse } = e;
     const cabeca = this.risca.x + this.risca.w * passaRisco;
     const usa = mouse.ativo && mouse.fino && ti > FIM_DA_ENTRADA - 0.5;
+    const luz = usa ? { x: mouse.x, y: mouse.y, forca: 1 } : e.balanco.onda(this.risca.x, this.risca.w);
+    if (ti < FIM_DA_ENTRADA - 0.5) luz.forca = 0;
     this.letras.forEach((l, i) => {
       const n = l.linha === 0 ? i : i - this.primeira.length;
       const a = saiForte(faixa(ti, 0.85 + n * 0.03 + l.linha * 0.16, 1.85 + n * 0.03 + l.linha * 0.16));
@@ -203,13 +221,9 @@ export class Capa {
         gira += onda * 2.6 * (l.sorte > 0.5 ? 1 : -1);
       }
       // letras crescem em direção à luz
-      let alvo = 0;
-      if (usa) {
-        const dx = (mouse.x - l.x) / (this.tamanho * 0.95);
-        const dy = (mouse.y - l.y) / (this.tamanho * 1.15);
-        alvo = Math.exp(-(dx * dx + dy * dy));
-      }
-      l.alto = amortece(l.alto, alvo, 9, e.dt);
+      const dx = (luz.x - l.x) / (this.tamanho * 0.95);
+      const dy = ((luz.y ?? l.y) - l.y) / (this.tamanho * 1.15);
+      l.alto = amortece(l.alto, luz.forca * Math.exp(-(dx * dx + dy * dy)), 9, e.dt);
       let estica = 1 + l.alto * 0.17;
       // saída: a primeira linha cai de cena
       if (p > 0 && l.linha === 0) {

@@ -2,8 +2,10 @@
 // já em perspectiva nas imagens (ferramentas/vale.py); aqui eles recebem a luz da hora. Na frente, o morro
 // (ferramentas/morro.py) e o Cristo Protetor de costas, como ele fica para quem olha o sol nascer (ferramentas/cristo.py).
 //
+// A paisagem tem uma tela só dela, dentro da parte: quem rola tudo é o navegador, e ela não se separa da faixa de ferramentas.
+//
 // Medidas da cena: 1 unidade = altura da paisagem. x = 0 no Cristo, y = 0 embaixo.
-import { Folha, SORTEIO, TELA, carregaTextura, filtro, ligaTextura, programa } from './gl.js';
+import { Folha, SORTEIO, TELA, carregaTextura, filtro, ligaTextura, programa, recorta } from './gl.js';
 import { $, amortece, faixa, mistura, prende, suave, umaColuna } from './util.js';
 
 // o que cada imagem cobre: os mesmos números de quem as desenhou
@@ -57,7 +59,7 @@ vec3 revela(vec3 c){
 
 const F_VALE = `
 in vec2 uv; out vec4 cor;
-uniform float uTopo, uAceso, uChegou; uniform sampler2D uTerra; uniform vec4 uTexto;
+uniform float uAceso, uChegou; uniform sampler2D uTerra; uniform vec4 uTexto;
 ${CENA}${LUZ}${REVELA}
 float ruido(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -121,7 +123,7 @@ void main(){
   vec2 e = (vec2(px.x - uCena.x, uCena.y - px.y) / uCena.z + anda(1.) - vec2(0., ${f(PES + ALTURA * 0.35)})) / ${f(ALTURA)};
   c += vec3(.9, .40, .12) * exp(-dot(e, e) * 3.) * .10 * uAceso * uChegou;
 
-  c = mix(vec3(.039, .0085, .005), c, smoothstep(0., 200., px.y - uTopo)); // emenda com a parte de cima da página
+  c = mix(vec3(.039, .0085, .005), c, smoothstep(0., 200., px.y)); // emenda com a parte de cima da página
   cor = vec4(revela(c), 1.);
 }`;
 
@@ -222,10 +224,13 @@ float faixa_(float i){ return texture(uFonte, vec2(uv.x, (i + 1. - uv.y) / 4.)).
 void main(){ cor = vec4(faixa_(0.), faixa_(1.), faixa_(2.), faixa_(3.)); }`;
 
 export class Vale {
-  constructor(gl) {
-    this.gl = gl;
+  constructor() {
     this.secao = $('.sobre');
     this.quadroDoVale = $('.vale');
+    this.tela = $('canvas', this.quadroDoVale);
+    const gl = this.tela.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('sem uma segunda tela para a paisagem');
+    this.gl = gl;
     this.esteira = $('.esteira');
     this.texto = $('.sobre-texto');
     this.valeProg = programa(gl, TELA, F_VALE);
@@ -269,7 +274,6 @@ export class Vale {
     folha.usa();
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
-    gl.disable(gl.STENCIL_TEST);
     gl.useProgram(junta.p);
     ligaTextura(gl, 0, terra, junta.u.uFonte);
     gl.bindVertexArray(this.vazio);
@@ -308,24 +312,28 @@ export class Vale {
     return { vao, buffer, dados, quantos: dados.length / 4 };
   }
 
+  /** Tirando o topo, as medidas são contadas do começo da parte, que é onde a tela começa. */
   mede() {
     const s = this.secao.getBoundingClientRect();
-    const w = innerWidth;
+    const w = s.width;
     this.w = w;
-    this.h = innerHeight;
     this.topo = s.top + scrollY;
-    this.fim = s.bottom + scrollY;
-    this.alturaDaEsteira = this.esteira.offsetHeight;
-    this.base = this.fim - this.alturaDaEsteira;
+    this.alturaDaEsteira = this.esteira.getBoundingClientRect().height;
+    this.base = s.height - this.alturaDaEsteira; // a paisagem termina na faixa de ferramentas
+    this.alto = Math.ceil(this.base) + 1; // e a tela passa um tiquinho por baixo dela, para não abrir fresta
+    this.tela.style.height = `${this.alto}px`;
+    this.desenhada = false;
     const uma = umaColuna();
-    this.escala = uma ? Math.min(w * 1.2, this.quadroDoVale.offsetHeight * 1.08) : Math.min(this.base - this.topo, w * 0.64);
+    this.escala = uma ? Math.min(w * 1.2, this.quadroDoVale.offsetHeight * 1.08) : Math.min(this.base, w * 0.64);
     this.x = w * (uma ? 0.285 : 0.255);
     const [a, b] = [this.texto.firstElementChild, this.texto.lastElementChild].map((p) => p.getBoundingClientRect());
-    this.caixa = [a.left, a.top + scrollY, a.right, b.bottom + scrollY];
+    this.caixa = [a.left, a.top - s.top, a.right, b.bottom - s.top];
   }
 
+  /** Está na janela? Até ela ser desenhada com as luzes, vale um pouco antes, para nunca entrar apagada. */
   visivel(rolagem) {
-    return rolagem + innerHeight > this.topo && rolagem < this.fim;
+    const folga = this.desenhada ? 0 : innerHeight * 0.3;
+    return rolagem + innerHeight + folga > this.topo && rolagem < this.topo + this.base + folga;
   }
 
   /** Os carros nas estradas: metade vem de farol aceso, metade vai mostrando a lanterna. */
@@ -345,19 +353,32 @@ export class Vale {
     }
   }
 
-  quadro(e, saida) {
-    const { gl } = this;
-    this.h = e.h;
-    const base = this.base - e.rolagem;
-    const rola = prende((base - (e.h - this.alturaDaEsteira)) / this.escala, -1, 1);
+  /** A tela com os pontos que o aparelho aguenta, pronta para receber o pedaço à vista. */
+  #prepara(e, acima) {
+    const { gl, tela, alto } = this;
+    this.pontos = Math.min(e.nitidez, 4096 / alto); // por pixel; 4096 é o maior desenho que todo celular aceita
+    const w = Math.max(2, Math.round(this.w * this.pontos));
+    const h = Math.max(2, Math.round(alto * this.pontos));
+    if (tela.width !== w || tela.height !== h) {
+      tela.width = w;
+      tela.height = h;
+    }
+    recorta(gl, w, h, alto, acima, e);
+  }
+
+  quadro(e) {
+    const { gl, base } = this;
+    const acima = this.topo - e.rolagem; // a que altura da janela a parte começa
+    const rola = prende((acima + base - (e.h - this.alturaDaEsteira)) / this.escala, -1, 1);
     const manha = suave(faixa(rola, 0.8, -0.6));
     const usa = e.mouse.ativo;
-    const [mx, my] = [(e.mouse.x - this.x) / this.escala, (base - e.mouse.y) / this.escala];
+    const { x: pende, y: desce } = e.balanco;
+    const [mx, my] = [(e.mouse.x - this.x) / this.escala, (acima + base - e.mouse.y) / this.escala];
     this.mx = amortece(this.mx, usa ? (e.mouse.x / this.w) * 2 - 1 : 0.4 * Math.sin(e.tempo * 0.21), 3, e.dt);
     this.my = amortece(this.my, usa ? 1 - (e.mouse.y / e.h) * 2 : 0.3 * Math.cos(e.tempo * 0.17), 3, e.dt);
     this.mao = amortece(this.mao, usa ? 1 : 0, 3, e.dt);
-    // a claridade puxa para o lado do mouse
-    const alvo = usa ? prende(0.03 + mx * 0.42, -0.3, 0.2) : 0.03 + 0.05 * Math.sin(e.tempo * 0.13);
+    // a claridade puxa para o lado do mouse, ou para o lado em que o celular pende
+    const alvo = usa ? prende(0.03 + mx * 0.42, -0.3, 0.2) : 0.03 + 0.05 * Math.sin(e.tempo * 0.13) + pende * 0.15;
     this.sol = amortece(this.sol, alvo, 2.2, e.dt);
     if (this.pronto) {
       this.chegou = amortece(this.chegou, 1, 2.4, e.dt);
@@ -366,11 +387,12 @@ export class Vale {
     }
     if (e.semDesenho) return;
 
-    saida();
+    this.desenhada = this.chegou > 0.99;
+    this.#prepara(e, acima);
     const comum = ({ p, u }) => {
       gl.useProgram(p);
-      gl.uniform2f(u.uTela, this.w, e.h);
-      gl.uniform2f(u.uOlha, this.mx, this.my);
+      gl.uniform2f(u.uTela, this.w, this.alto);
+      gl.uniform2f(u.uOlha, this.mx - pende * 1.5, this.my - desce * 1.5); // com o celular inclinado, o que está perto vai para o lado mais baixo
       gl.uniform3f(u.uCena, this.x, base, this.escala);
       gl.uniform1f(u.uRola, rola);
       gl.uniform1f(u.uManha, manha);
@@ -378,13 +400,11 @@ export class Vale {
       gl.uniform1f(u.uTempo, e.tempo);
       gl.uniform1f(u.uAceso ?? null, this.aceso);
       gl.uniform1f(u.uChegou ?? null, this.chegou);
-      gl.uniform4f(u.uTexto ?? null, this.caixa[0], this.caixa[1] - e.rolagem, this.caixa[2], this.caixa[3] - e.rolagem);
+      gl.uniform4f(u.uTexto ?? null, ...this.caixa);
       return u;
     };
     gl.disable(gl.BLEND);
-    gl.disable(gl.STENCIL_TEST);
     const v = comum(this.valeProg);
-    gl.uniform1f(v.uTopo, this.topo - e.rolagem);
     ligaTextura(gl, 0, this.terra ?? this.nada, v.uTerra);
     gl.bindVertexArray(this.vazio);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -394,7 +414,7 @@ export class Vale {
     const luzes = (grupo, perto, noite) => {
       gl.blendFunc(gl.ONE, gl.ONE);
       const u = comum(this.luzProg);
-      gl.uniform1f(u.uTamanho, e.nitidez * mistura(0.66, 1.15, faixa(this.escala, 380, 1100))); // paisagem menor, luz menor
+      gl.uniform1f(u.uTamanho, this.pontos * mistura(0.66, 1.15, faixa(this.escala, 380, 1100))); // paisagem menor, luz menor
       gl.uniform1f(u.uPerto, perto);
       gl.uniform1f(u.uNoite, noite * this.chegou);
       gl.uniform3f(u.uMouse, mx, my, this.mao);

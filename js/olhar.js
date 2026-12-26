@@ -1,5 +1,5 @@
 // O olhar: decide para onde a cabeça vai e a move com peso, como gente.
-import { olhaPara } from './silhueta.js';
+import { OLHO, olhaPara } from './silhueta.js';
 import { Mola, amortece, prende } from './util.js';
 
 export class Olhar {
@@ -20,11 +20,13 @@ export class Olhar {
     this.tronco.alvo = o.inclina * 0.1 + o.avanca * 0.1;
   }
 
-  /** Sem ninguém mexendo o mouse: olha em volta devagar. */
-  distrai(t) {
-    this.avanca.alvo = 0.035 * Math.sin(t * 0.31) + 0.015 * Math.sin(t * 0.83 + 1);
-    this.inclina.alvo = 0.055 * Math.sin(t * 0.43 + 2) + 0.03 * Math.sin(t * 0.97);
-    this.tronco.alvo = 0;
+  /** Sem ninguém mexendo o mouse: olha em volta devagar. Com o celular inclinado, olha para o lado que ficou mais baixo. */
+  distrai(t, { x, y }) {
+    const o = olhaPara(OLHO.x + x * 560, OLHO.y + y * 240);
+    const solto = 1 - prende(Math.hypot(x, y));
+    this.avanca.alvo = o.avanca + solto * (0.035 * Math.sin(t * 0.31) + 0.015 * Math.sin(t * 0.83 + 1));
+    this.inclina.alvo = o.inclina + solto * (0.055 * Math.sin(t * 0.43 + 2) + 0.03 * Math.sin(t * 0.97));
+    this.tronco.alvo = o.inclina * 0.1 + o.avanca * 0.1;
   }
 
   descansa() {
