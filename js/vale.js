@@ -372,12 +372,13 @@ export class Vale {
     const rola = prende((acima + base - (e.h - this.alturaDaEsteira)) / this.escala, -1, 1);
     const manha = suave(faixa(rola, 0.8, -0.6));
     const usa = e.mouse.ativo;
+    const { x: pende, y: desce } = e.balanco;
     const [mx, my] = [(e.mouse.x - this.x) / this.escala, (acima + base - e.mouse.y) / this.escala];
     this.mx = amortece(this.mx, usa ? (e.mouse.x / this.w) * 2 - 1 : 0.4 * Math.sin(e.tempo * 0.21), 3, e.dt);
     this.my = amortece(this.my, usa ? 1 - (e.mouse.y / e.h) * 2 : 0.3 * Math.cos(e.tempo * 0.17), 3, e.dt);
     this.mao = amortece(this.mao, usa ? 1 : 0, 3, e.dt);
-    // a claridade puxa para o lado do mouse
-    const alvo = usa ? prende(0.03 + mx * 0.42, -0.3, 0.2) : 0.03 + 0.05 * Math.sin(e.tempo * 0.13);
+    // a claridade puxa para o lado do mouse, ou para o lado em que o celular pende
+    const alvo = usa ? prende(0.03 + mx * 0.42, -0.3, 0.2) : 0.03 + 0.05 * Math.sin(e.tempo * 0.13) + pende * 0.15;
     this.sol = amortece(this.sol, alvo, 2.2, e.dt);
     if (this.pronto) {
       this.chegou = amortece(this.chegou, 1, 2.4, e.dt);
@@ -391,7 +392,7 @@ export class Vale {
     const comum = ({ p, u }) => {
       gl.useProgram(p);
       gl.uniform2f(u.uTela, this.w, this.alto);
-      gl.uniform2f(u.uOlha, this.mx, this.my);
+      gl.uniform2f(u.uOlha, this.mx - pende * 1.5, this.my - desce * 1.5); // com o celular inclinado, o que está perto vai para o lado mais baixo
       gl.uniform3f(u.uCena, this.x, base, this.escala);
       gl.uniform1f(u.uRola, rola);
       gl.uniform1f(u.uManha, manha);

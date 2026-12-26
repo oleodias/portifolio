@@ -49,23 +49,25 @@ export class Contato {
     lugar.y = h - lugar.h; // a figura pisa no fim dela
 
     const { olhar } = this;
+    const { mouse, balanco } = e;
     const mira = ([x, y]) => olhar.mira([x, y - tela.top], lugar);
-    const mouse = e.mouse;
     if (e.tempo - tarefa.escreveu < 2.6) mira(tarefa.ponta());
     else if (mouse.ativo) mira([mouse.x, mouse.y]);
-    else if (tarefa.escrevendo) mira(tarefa.ponta());
-    else olhar.distrai(e.tempo);
+    else if (tarefa.escrevendo) {
+      const [x, y] = tarefa.ponta();
+      mira([x + balanco.x * w * 0.7, y + balanco.y * e.h * 0.4]); // o celular pende, e ele olha mais para lá
+    } else olhar.distrai(e.tempo, balanco);
     // concorda com a cabeça quando a tarefa é riscada
     const sim = e.tempo - tarefa.riscou - 0.15;
     olhar.soma = sim > 0 && sim < 1.1 ? Math.sin((sim / 1.1) * Math.PI * 4 - Math.PI / 2) * 0.05 * (1 - sim / 1.1) + 0.05 * (1 - sim / 1.1) : 0;
     const pose = olhar.anda(e.dt, e.tempo);
 
     const nasce = suave(faixa(entrou, 0.15, 1));
-    // o sol nasce na frente do rosto, preso à figura
+    // o sol nasce na frente do rosto, preso à figura. Ele está longe: com o celular inclinado, anda para o lado contrário
     this.sobe = amortece(this.sobe ?? 0, nasce, 6, e.dt);
-    this.sol[0] = this.celular ? 0.7 : 0.386;
+    this.sol[0] = (this.celular ? 0.7 : 0.386) - balanco.x * 0.05;
     const janela = e.h / h; // o tamanho do sol é medido pela janela
-    this.sol[1] = (lugar.y + lugar.h * (this.celular ? 0.5 : 0.6)) / h + (1 - this.sobe) * 0.5 * janela;
+    this.sol[1] = (lugar.y + lugar.h * (this.celular ? 0.5 : 0.6)) / h + ((1 - this.sobe) * 0.5 - balanco.y * 0.03) * janela;
     const foco = [0, 0];
     this.ceu.desenha(
       {

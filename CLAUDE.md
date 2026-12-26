@@ -19,6 +19,7 @@ Não desfazer sem ele pedir.
 - **Sobre:** a paisagem é Encantado de verdade: o relevo, o rio Taquari e as ruas saem do mapa. O Cristo Protetor aparece de costas, iluminado, como quem está no morro vê o sol nascer. Nenhuma frase embaixo dela.
 - **A faixa de ferramentas não reage à rolagem:** as palavras andam devagar, sempre no mesmo passo.
 - **Fácil para quem não é da área: um clique, uma cena.** Os botões "Voltar" e "Continuar" passam as páginas. A troca é um pouco demorada, como um filme, com a animação no caminho e nada na frente da página: ele não gostou das faixas pretas de cinema. A rodinha e as teclas de página fazem o mesmo. A página não anda sem a pessoa pedir.
+- **No celular, as cenas seguem a mão:** inclinar o aparelho mexe nas folhas e em tudo o que combinar com isso, e mexer depressa faz vento nelas. O texto não sai do lugar.
 - **O risco é a assinatura do site:** o que era manual aparece riscado e, embaixo, como fica.
 - **Rodapé:** "Leonardo Dias" de uma margem à outra, com os links e só informação verdadeira.
 - **Sem jeito de modelo pronto:** nada de frase de efeito, etiqueta em maiúsculas em cima dos títulos ou numeração 01, 02, 03.
@@ -46,6 +47,9 @@ A classe do `<html>` diz em que estado a página está:
 - **Uma ou duas colunas:** a regra está em `umaColuna()`, em `js/util.js`, e nos `@media` do `css/estilo.css`. Mudou em um, mude no outro.
 - **Desenho que anda com o texto mora dentro da página.** O navegador rola a página na hora, e a cena só é desenhada de novo um instante depois: em uma tela presa na janela ela chega atrasada, e a página parece tremer. Por isso a paisagem fica dentro do Sobre, e o `#palco` se muda para o contato (`mora()`, em `js/palco.js`).
 - **O que passa na frente de uma cena é 99,8% opaco** (a tela da paisagem e o rodapé). Sem placa de vídeo, o Chrome corta a cena que está atrás de algo totalmente opaco.
+- **Celular na mão** (`js/balanco.js`): toda cena lê `estado.balanco`. `x` e `y` vão de -1 a 1, e a direita e a base mais baixas são positivas; `vento` vai de 0 a 1. A tela é uma janela: o que está perto, as letras, a luz e o olhar vão para o lado mais baixo; o que está longe, como o sol do contato, vai para o contrário. Não há jeito certo de segurar: a posição da mão vira o novo meio aos poucos. Só liga em tela de toque e com a página viva, e o mouse sempre vence.
+- **Permissão do sensor:** o iPhone só libera depois de um toque. O botão `.balanca` aparece na primeira cena das folhas só nos aparelhos que pedem, e guarda o lugar quando sai, para o texto não pular. Sem permissão ou sem sensor, nada muda. Aparelho sem giroscópio manda os ângulos contados de outro jeito (`alpha` vazio), e `lados()` trata os dois.
+- **Texto claro em cima da luz da capa:** em tela baixa ele fica perto do sol e sumiria. Por isso o claro do céu acaba antes dele, e a luz sobe e diminui. A conta está em `mede()`, em `js/capa.js`, e a do céu parado em `.capa .ceu-parado`, no `css/estilo.css`: mudou em um, mude no outro.
 - **Duas nitidezes** (`js/palco.js`): `estado.dpr` é a da tela e acompanha o aparelho, porque nela sai o contorno da silhueta; `estado.nitidez` é a das cenas pesadas e do céu.
 - **Aparelho fraco:** `js/ritmo.js` baixa a `estado.nitidez` antes de desligar as cenas.
 - **Folha clara entra riscada** (`js/folha.js`): os riscos ficam no fim da parte anterior, embaixo do último texto e nunca por cima do rosto.

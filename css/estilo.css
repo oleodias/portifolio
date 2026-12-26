@@ -140,6 +140,14 @@ html:not(.vivo) .relogio { visibility: hidden; }
 .passo:nth-child(2) { align-content: start; padding-top: max(96px, 13vh); }
 .passo-fim { align-content: end; padding-bottom: calc(50vh + 26px); padding-bottom: calc(50svh + 26px); }
 .anima .passo { opacity: 0; }
+/* O botão que pede o sensor de movimento, só nos celulares que precisam (js/balanco.js). Ao sair ele guarda o lugar: o texto não pula */
+.balanca { gap: 10px; margin-top: 4px; padding: 8px 20px 8px 14px; border: 0; background: #17100c; color: var(--creme); box-shadow: inset 0 0 0 1px #6b4a38; font: 500 17px/1.4 var(--texto); cursor: pointer; transition: opacity .6s, visibility 0s .6s; }
+.balanca[hidden], .sem-palco .balanca { display: none; }
+.balanca::before { background: #4a2413; }
+.balanca.saiu { opacity: 0; visibility: hidden; }
+.balanca svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.anima .balanca rect { transform-origin: 12px 12px; animation: balanca 2.8s ease-in-out infinite; }
+@keyframes balanca { 0%, 100% { transform: rotate(-13deg); } 50% { transform: rotate(13deg); } }
 
 /* Serviços */
 .vivo .linha-luz { visibility: hidden; }
@@ -422,7 +430,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .anterior span { position: absolute; clip-path: inset(50%); } /* só a seta: o leitor de tela ainda diz "Voltar" */
   .relogio { display: flex; font-size: 15px; }
   .capa { height: 210vh; }
-  .capa .ceu-parado { background: radial-gradient(150% 76% at 27% -4%, #ff8400 24%, #ff6500 49%, #f04b00 62%, #8f1600 91%, #620200 107%, #4a0000 122%); }
+  .capa .ceu-parado { background: radial-gradient(150% clamp(39svh, 127svh - 480px, 76svh) at 27% -4%, #ff8400 24%, #ff6500 49%, #f04b00 62%, #8f1600 91%, #620200 107%, #4a0000 122%); } /* em tela baixa o claro acaba antes, para o texto não sumir nele, como em js/capa.js */
   .capa .figura { left: -6vw; bottom: auto; top: 52px; width: min(184vw, max(120vw, calc((100svh - 452px) * 2.71))); }
   .capa-textos { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 18px; }
   .frase, .lado, .local { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
@@ -477,6 +485,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .momento { display: none; }
   .pedido { gap: 10px; padding: 14px; }
   .marca { padding: 6px 14px; }
+  .balanca { padding-inline: 10px 12px; font-size: 16px; } /* em uma linha só */
 }
 @media (max-width: 900px) and (max-height: 720px) {
   .passo { gap: 12px; }
@@ -527,6 +536,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .passo:first-child { padding-left: 70px; padding-right: 70px; }
   .topo { height: 56px; font-size: 16px; }
   .topo nav { gap: 22px; }
+  .capa .ceu-parado { background: radial-gradient(122% min(100svh, 147svh - 200px) at 27% -6%, #ff8400 24%, #ff6500 49%, #f04b00 62%, #8f1600 91%, #620200 107%, #4a0000 122%); }
   .frase { top: 58px; font-size: min(9.4vw, 17.5vh); font-size: min(9.4vw, 17.5svh); }
   .lado { bottom: 16px; }
   .chamada { font-size: 16px; line-height: 1.4; margin-bottom: 12px; }

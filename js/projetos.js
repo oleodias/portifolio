@@ -98,9 +98,10 @@ export class Divine {
     const bruto = -dist / this.altura;
     this.p = this.p === null ? bruto : amortece(this.p, bruto, 10, e.dt);
     const p = this.p;
+    // cada camada foge do mouse ou vai para o lado em que o celular pende: a da frente, mais
     const usa = e.mouse.ativo && e.mouse.fino;
-    this.mx = amortece(this.mx, usa ? (e.mouse.x / innerWidth) * 2 - 1 : 0, 4, e.dt);
-    this.my = amortece(this.my, usa ? (e.mouse.y / this.h) * 2 - 1 : 0, 4, e.dt);
+    this.mx = amortece(this.mx, usa ? (e.mouse.x / innerWidth) * 2 - 1 : -e.balanco.x, 4, e.dt);
+    this.my = amortece(this.my, usa ? (e.mouse.y / this.h) * 2 - 1 : -e.balanco.y, 4, e.dt);
 
     // o editor chega de lado e se ajeita
     const chega = saiForte(faixa(p, -0.42, 0.1));

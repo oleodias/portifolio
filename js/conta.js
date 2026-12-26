@@ -78,6 +78,7 @@ export class Conta {
     this.pilhas = montaPilhas();
     this.deTras = [...this.pilhas].sort((a, b) => a.x * SEN + a.z * COS - (b.x * SEN + b.z * COS));
     this.abertas = 0; // a onda que abre as pilhas, do meio para fora
+    this.pende = 0; // o celular inclinado: as folhas de cima escorregam um pouco para o lado mais baixo
     this.vista = [-1, 1, -1, 1].map((lado) => Object.assign(new Mola(0, 60, 15.5), { lado })); // as quatro bordas do que se vê
     for (const c of [this.pessoas, this.minutos]) c.addEventListener('input', () => this.muda());
     $('[data-zap="conta"]').addEventListener('click', () => {
@@ -137,7 +138,12 @@ export class Conta {
 
   quadro(e) {
     this.#numero(e.dt);
-    if (this.quieta || !this.olho.sim || !this.w) return;
+    if (!this.olho.sim || !this.w) return;
+    if (Math.abs(e.balanco.x - this.pende) > 0.02) {
+      this.pende = e.balanco.x;
+      this.quieta = false;
+    }
+    if (this.quieta) return;
     this.quieta = !this.#anda(e.dt);
     this.#desenha();
   }
@@ -224,7 +230,9 @@ export class Conta {
     g.clearRect(0, 0, L, A);
     const { e, x, y, avista, voo } = this.#lugar();
     const z = e * dpr;
-    const poe = ([u, v, o]) => g.setTransform(u[0] * z, u[1] * z, v[0] * z, v[1] * z, (x + o[0] * e) * dpr, (y + o[1] * e) * dpr);
+    const cheia = POR_PILHA * GROSSURA;
+    const torta = this.pende * Math.min(0.22, 15 / (e * cheia)); // no alto de uma pilha cheia ou no ar, no máximo 15 px: cabe na sobra dos lados
+    const poe = ([u, v, o], altura = 0) => g.setTransform(u[0] * z, u[1] * z, v[0] * z, v[1] * z, (x + (o[0] + torta * Math.min(altura, cheia)) * e) * dpr, (y + o[1] * e) * dpr);
     const noAr = (f) => (1 - f.chegou) ** 2;
     const surge = (f) => faixa(f.chegou, 0, 0.18);
 
@@ -246,7 +254,7 @@ export class Conta {
       const altura = (f, k) => k * GROSSURA + noAr(f) * sobe * f.alto;
       p.folhas.forEach((f, k) => {
         if (f.chegou <= 0) return;
-        poe(f.chegou < 1 ? posicao(p, f, k, noAr(f), sobe) : f.pousada);
+        poe(f.chegou < 1 ? posicao(p, f, k, noAr(f), sobe) : f.pousada, altura(f, k));
         g.globalAlpha = p.aparece * surge(f);
         g.fillStyle = f.cor > 0.93 ? '#ffc89a' : f.cor > 0.8 ? '#fbeedd' : '#fffdf9';
         g.fillRect(-LARGA / 2, -ALTA / 2, LARGA, ALTA);

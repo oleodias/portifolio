@@ -13,6 +13,9 @@
  *   filme            passagem curta, longa ou com tranco, algo que aparece na frente da página, cena que se apresenta antes de
  *                    chegar, link que passa correndo pelas cenas do meio
  *   sistemas         exemplo em que não se vê o clique e o que o sistema faz depois dele, tarefa por tarefa
+ *   contraste        texto que a luz das cenas apaga, na página parada e com o celular reto ou inclinado
+ *   celular na mão   cena que não segue quem inclina o aparelho, que vai para o lado errado, que dá tranco ou que não volta ao meio;
+ *                    botão da permissão que não aparece, que não some ou que aparece à toa; sensor ligado no computador
  *   silhueta         rosto que muda de formato quando a cabeça segue o mouse, contorno menos nítido no celular
  *   conta das horas  conta errada, pilhas de papel que não aparecem, cortadas, que pulam, que somem ou que empurram a página
  *   paisagem         imagem que não chega, cidade apagada, rio que não aparece, Cristo cortado, texto sem contraste
@@ -611,14 +614,14 @@ async function contorno(tela, pontos) {
   await p.context().close();
 }
 
-/** O pior contraste entre as linhas de texto que estão na tela e o que há de mais claro atrás delas. */
+/** O pior contraste entre as linhas de texto que estão na tela e o que há atrás delas. fracos: as que não chegam ao mínimo, 3 em letra grande e 4,5 nas outras. */
 async function contraste(p, seletor) {
-  const linhas = await p.evaluate((s) => [...document.querySelectorAll(s)].flatMap((e) => {
+  const linhas = await p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).flatMap((e) => {
     const regua = document.createRange();
     regua.selectNodeContents(e);
-    return [...regua.getClientRects()].map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height, cor: getComputedStyle(e).color.match(/[\d.]+/g).slice(0, 3).map(Number), texto: e.textContent.trim().slice(0, 30) }));
-  }).filter((l) => l.w > 4 && l.y > document.querySelector('.topo').getBoundingClientRect().bottom && l.y + l.h < innerHeight), seletor);
-  const semLetras = await p.addStyleTag({ content: `${seletor}, ${seletor} * { color: transparent !important; text-decoration-color: transparent !important; }` });
+    return [...regua.getClientRects()].map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height, cor: getComputedStyle(e).color.match(/[\d.]+/g).slice(0, 3).map(Number), minimo: parseFloat(getComputedStyle(e).fontSize) >= 24 ? 3 : 4.5, texto: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30) }));
+  }).filter((l) => l.w > 4 && l.y > Math.max(0, document.querySelector('.topo').getBoundingClientRect().bottom) && l.y + l.h < innerHeight), seletor);
+  const semLetras = await p.addStyleTag({ content: `${seletor}, ${seletor} * { color: transparent !important; text-decoration-color: transparent !important; } .risco { visibility: hidden !important; } .passa { opacity: 0 !important; } .risca { background-image: none !important; }` }); // o risco e os botões de passar a página ficam na frente da letra, não atrás
   const png = (await p.screenshot()).toString('base64');
   await semLetras.evaluate((e) => e.remove());
   return p.evaluate(async ({ png, linhas }) => {
@@ -628,16 +631,20 @@ async function contraste(p, seletor) {
     g.drawImage(i, 0, 0);
     const brilho = (cor) => cor.reduce((s, v, q) => s + [0.2126, 0.7152, 0.0722][q] * (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
     let pior = { valor: 21, texto: '' };
+    const fracos = {};
     for (const l of linhas) {
       const { data } = g.getImageData(Math.max(0, Math.round(l.x * k)), Math.round(l.y * k), Math.round(l.w * k), Math.round(l.h * k));
       const atras = [];
       for (let q = 0; q < data.length; q += 4) atras.push(brilho([data[q], data[q + 1], data[q + 2]]));
       atras.sort((a, b) => a - b);
-      const [claro, escuro] = [brilho(l.cor), atras[Math.floor(atras.length * 0.99)]].sort((a, b) => b - a);
+      const letra = brilho(l.cor);
+      const fundo = atras[Math.floor(atras.length * (letra > atras[atras.length >> 1] ? 0.99 : 0.01))]; // o ponto que mais se parece com a letra
+      const [claro, escuro] = [letra, fundo].sort((a, b) => b - a);
       const valor = (claro + 0.05) / (escuro + 0.05);
       if (valor < pior.valor) pior = { valor, texto: l.texto };
+      if (valor < l.minimo) fracos[l.texto] = Math.min(valor, fracos[l.texto] ?? 21);
     }
-    return { ...pior, linhas: linhas.length };
+    return { ...pior, linhas: linhas.length, fracos: Object.entries(fracos).map(([texto, valor]) => `"${texto}" ${valor.toFixed(1)}:1`) };
   }, { png, linhas });
 }
 
@@ -1322,6 +1329,365 @@ async function sistema(tela) {
   await p.context().close();
 }
 
+/**
+ * O que o sensor diz quando alguém segura o celular e o inclina. Tudo em graus: segura é o ângulo com a mesa, lado é quanto a direita
+ * desce, alto é quanto o topo desce, roda é o giro de um volante e tela é 90 com o celular deitado. simples: o aparelho sem giroscópio,
+ * em que o navegador só sabe a altura de cada lado e conta os ângulos de outro jeito.
+ */
+function naMao({ segura = 50, lado = 0, alto = 0, roda = 0, tela = 0, simples = false } = {}) {
+  const g = Math.PI / 180;
+  const gira = (eixo, graus) => {
+    const [c, s] = [Math.cos(graus * g), Math.sin(graus * g)];
+    return { x: [[1, 0, 0], [0, c, -s], [0, s, c]], y: [[c, 0, s], [0, 1, 0], [-s, 0, c]], z: [[c, -s, 0], [s, c, 0], [0, 0, 1]] }[eixo];
+  };
+  const vezes = (a, b) => a.map((l) => b[0].map((_, j) => l.reduce((soma, v, k) => soma + v * b[k][j], 0)));
+  const r = [gira('x', segura), gira('y', lado), gira('x', -alto), gira('z', tela - roda)].reduce(vezes);
+  if (simples) return { alpha: null, beta: Math.atan2(r[2][1], r[2][2]) / g, gamma: Math.asin(-r[2][0]) / g };
+  const f = r[2][2] < 0 ? -1 : 1; // com a tela virada para baixo, o padrão conta os três ângulos pelo outro lado
+  let beta = Math.asin(Math.max(-1, Math.min(1, r[2][1]))) * f;
+  if (f < 0) beta += beta >= 0 ? -Math.PI : Math.PI;
+  // o navegador não aceita 180 nem 90 graus inteiros
+  return { alpha: (Math.atan2(-r[0][1] * f, r[1][1] * f) / g + 360) % 360, beta: Math.min(beta / g, 179.999), gamma: Math.min(Math.atan2(-r[2][0] * f, r[2][2] * f) / g, 89.999) };
+}
+
+const MOVIMENTO = ['accelerometer', 'gyroscope', 'magnetometer']; // as permissões de que o sensor precisa
+const TOQUE = { isMobile: true, hasTouch: true };
+
+/** Anota quem liga o sensor. pede: finge um aparelho que só libera depois de um toque, e a resposta da pessoa. */
+const vigiaSensor = (pede) => (p) =>
+  p.addInitScript((resposta) => {
+    const ouve = window.addEventListener;
+    window.__sensor = { ouve: 0, pede: 0, leituras: 0, conta: () => ouve.call(window, 'deviceorientation', () => __sensor.leituras++) };
+    window.addEventListener = (tipo, ...resto) => {
+      if (tipo.startsWith('device')) __sensor.ouve++;
+      return ouve.call(window, tipo, ...resto);
+    };
+    const original = DeviceOrientationEvent.requestPermission?.bind(DeviceOrientationEvent);
+    DeviceOrientationEvent.requestPermission = async () => {
+      __sensor.pede++;
+      if (!resposta) return original();
+      if (!navigator.userActivation.isActive) throw new DOMException('precisa de um toque', 'NotAllowedError');
+      return resposta;
+    };
+  }, pede);
+
+/** Põe o celular na mão da pessoa. Devolve a função que o inclina e espera a leitura chegar à página. */
+async function pegaCelular(p) {
+  const sensor = await p.context().newCDPSession(p);
+  const tela = await p.evaluate(() => (__sensor.conta(), screen.orientation.angle)); // com o celular deitado, os lados do aparelho são outros
+  let ultimo = '';
+  return async (jeito = {}) => {
+    const angulos = naMao({ tela, ...jeito });
+    if (jeito.simples) return p.evaluate((a) => void dispatchEvent(new DeviceOrientationEvent('deviceorientation', a)), angulos);
+    const este = Object.values(angulos).map((n) => n.toFixed(1)).join();
+    if (este === ultimo) return; // na mesma posição, o navegador não manda outra leitura
+    ultimo = este;
+    const antes = await p.evaluate(() => __sensor.leituras);
+    await sensor.send('DeviceOrientation.setDeviceOrientationOverride', angulos);
+    await p.waitForFunction((n) => __sensor.leituras > n, antes, { timeout: 4000, polling: 4 });
+  };
+}
+
+/** O celular na mão: inclinar o aparelho mexe nas cenas, para o lado certo e sem tranco. Quem para de mexer volta ao meio. */
+async function balanco(tela) {
+  const nome = `celular na mão, ${tela[0]}px`;
+  const p = await abre(nome, tela, { ...TOQUE, permissions: MOVIMENTO }, vigiaSensor());
+  await comeca(p);
+  const segura = await pegaCelular(p);
+  await p.evaluate(() => {
+    /** Leva a cena ao instante t, sempre pelo mesmo caminho: o que mudar na imagem veio da mão. */
+    window.leva = (t, segundos, passo = 0.05) => {
+      const { estado, papeis, partes } = __teste;
+      estado.tempo = t - segundos;
+      papeis.anda = 0;
+      Object.assign(partes.find((q) => q.tarefa), { qual: 0, t: 1.2 }); // o exemplo do contato, no meio da mesma frase: ele olha para as letras
+      for (let i = Math.round(segundos / passo); i--; ) {
+        estado.semDesenho = i > 0;
+        __teste.passo(passo);
+      }
+    };
+    /** A cena em miniatura: a luz de cada quadradinho, de 0 a 1. */
+    window.ve = (tela) => {
+      const [w, h] = [Math.round(innerWidth / 6), Math.round(innerHeight / 6)];
+      const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+      const r = tela.getBoundingClientRect();
+      g.drawImage(tela, r.left / 6, r.top / 6, r.width / 6, r.height / 6);
+      const { data } = g.getImageData(0, 0, w, h);
+      return Array.from({ length: w * h }, (_, i) => (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 765);
+    };
+    /** Onde as peças que o CSS move estão, em px. */
+    window.onde = (seletor) => [...document.querySelectorAll(seletor)].flatMap((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+  });
+  const muda = (a, b) => a.reduce((soma, v, i) => soma + Math.abs(v - b[i]), 0) / a.length;
+  const lados = { meio: {}, direita: { lado: 15 }, esquerda: { lado: -15 }, topo: { alto: 15 }, base: { alto: -15 } };
+  // o nome da cena, onde ela fica, o que olhar nela e quanto tem de mudar (na luz da imagem ou em px)
+  const cenas = [
+    ['a capa', '.capa', 0, '#palco', 0.006], // em tela baixa, só o alto dela é claro
+    ['o título da capa', '.capa', 0, '.capa .letra', 0.3],
+    ['as folhas soltas', '.papelada', 0.18, '#palco', 0.02],
+    ['as folhas na esteira', '.papelada', 0.7, '#palco', 0.02],
+    ['a lente de Sites', '.camadas', null, '.camadas', 'lente'],
+    ['as pilhas da conta', '#pilhas', null, '#pilhas', 0.002],
+    ['os slides da Divine', '.divine', 1, '.leque img', 1],
+    ['a paisagem', '.sobre', 1, '.vale canvas', 0.004],
+    ['o contato', '.contato', 1, '#palco', 0.002],
+    ['o nome no rodapé', '.rodape', 1, '.nome-grande .letra', 0.3],
+  ];
+  const paradas = [];
+  const w = Math.round(tela[0] / 6);
+  for (const [cena, parte, quanto, olha, minimo] of cenas) {
+    // no meio da tela, ou no ponto certo da cena que fica presa nela
+    await p.evaluate(([s, q]) => {
+      const r = document.querySelector(s).getBoundingClientRect();
+      scrollTo({ top: r.top + scrollY + (q === null ? (r.height - innerHeight) / 2 : (r.height - innerHeight) * q), behavior: 'instant' });
+    }, [parte, quanto]);
+    await p.waitForTimeout(120);
+    if (cena === 'a paisagem') await p.waitForFunction(() => (__teste.passo(0.05), __teste.vale.pronto), null, { timeout: 15000, polling: 100 }); // as imagens dela chegam quando a pessoa chega
+    const vista = {};
+    for (const [lado, jeito] of Object.entries(lados)) {
+      await segura();
+      await p.evaluate(() => leva(60, 4));
+      await segura(jeito);
+      vista[lado] = await p.evaluate(([s, lente]) => {
+        leva(61, 1);
+        const e = document.querySelector(s);
+        if (lente) return [parseFloat(e.style.getPropertyValue('--x')), parseFloat(e.style.getPropertyValue('--y'))];
+        return e.matches('canvas') ? ve(e) : onde(s);
+      }, [olha, minimo === 'lente']);
+      await foto(p, `balanco-${tela[0]}-${parte.replace(/\W/g, '')}${quanto ?? ''}-${lado}`);
+    }
+    const mudou = Object.entries(vista).filter(([l]) => l !== 'meio').map(([l, v]) => [l, muda(v, vista.meio)]);
+    // as letras grandes e as pilhas só têm para onde ir para os lados
+    const vale = mudou.filter(([l]) => !['o título da capa', 'as pilhas da conta', 'o nome no rodapé'].includes(cena) || ['direita', 'esquerda'].includes(l));
+    const fracos = vale.filter(([, v]) => v < (minimo === 'lente' ? 4 : minimo));
+    if (fracos.length) {
+      paradas.push(`${cena} (${fracos.map(([l, v]) => `${l}: ${v.toFixed(3)}`).join(', ')})`);
+      continue;
+    }
+    // para o lado certo? O que está perto, as letras e a luz vão para o lado que ficou mais baixo
+    const rumos = [['direita', 'esquerda', 0], ['base', 'topo', 1]];
+    if (['a lente de Sites', 'os slides da Divine'].includes(cena)) {
+      const meio = (v, eixo) => v.reduce((soma, n, i) => (i % 2 === eixo ? soma + n : soma), 0) / (v.length / 2);
+      for (const [certo, outro, eixo] of rumos) if (meio(vista[certo], eixo) <= meio(vista[outro], eixo)) anota(`${cena}: vai para o lado mais alto do celular (${certo})`, nome);
+    }
+    if (['a capa', 'as folhas soltas'].includes(cena)) {
+      // o meio da luz, da esquerda (0) para a direita (1)
+      const meio = (v) => v.reduce((soma, luz, i) => soma + (luz * (i % w)) / w, 0) / v.reduce((soma, luz) => soma + luz, 0);
+      const [e, d] = [meio(vista.esquerda), meio(vista.direita)];
+      if (d - e < 0.004) anota(`${cena}: a luz não corre para o lado mais baixo do celular (${e.toFixed(3)} e ${d.toFixed(3)})`, nome);
+    }
+    // quantos quadradinhos um pedaço da imagem andou para a direita ou, com vertical, para baixo
+    const andou = (a, b, dentro, vertical) => {
+      const alto = a.length / w;
+      const erro = (s) => {
+        let [soma, n] = [0, 0];
+        for (let y = 0; y < alto; y++) for (let x = 0; x < w; x++) {
+          const [q, r] = vertical ? [x, y + s] : [x + s, y];
+          if (!dentro(x / w, y / alto) || q < 0 || q >= w || r < 0 || r >= alto) continue;
+          soma += Math.abs(a[y * w + x] - b[r * w + q]);
+          n++;
+        }
+        return soma / n;
+      };
+      return Array.from({ length: 21 }, (_, i) => i - 10).reduce((m, s) => (erro(s) < erro(m) ? s : m), 0);
+    };
+    if (cena === 'a paisagem') {
+      // o Cristo e o morro ocupam a metade esquerda
+      const morro = (x, y) => x < 0.5 && y > 0.3 && y < 0.85;
+      for (const [certo, outro, eixo] of rumos) if (andou(vista[outro], vista[certo], morro, eixo) < 1) anota(`${cena}: o Cristo não vai para o lado mais baixo do celular (${certo})`, nome);
+    }
+    if (cena === 'as folhas na esteira') {
+      // as folhas se repetem: só com o celular quase parado dá para ver para onde as de perto andaram
+      const foi = [];
+      for (const lado of [-4, 4]) {
+        await segura();
+        await p.evaluate(() => leva(60, 4));
+        await segura({ lado });
+        foi.push(andou(vista.meio, await p.evaluate(() => (leva(61, 1), ve(document.querySelector('#palco')))), (x, y) => y > 0.78, 0));
+      }
+      if (foi[0] > -2 || foi[1] < 2) anota(`${cena}: as folhas de perto não correm para o lado mais baixo do celular (${foi.map((n) => n * 6).join(' e ')} px)`, nome);
+    }
+  }
+  if (paradas.length) anota(`a pessoa inclina o celular e nada acontece: ${paradas.join('; ')}`, nome);
+  if (paradas.length === cenas.length) return p.context().close(); // o sensor nem está ligado
+
+  // daqui em diante, só os números: para que lado pende (de -1 a 1) e a força do vento
+  const le = () => p.evaluate(() => { const { x, y, vento } = __teste.estado.balanco; return { x, y, vento }; });
+  const passa = async (segundos, passo = 0.05) => { await p.evaluate(([s, d]) => { __teste.estado.semDesenho = true; __teste.passo(d, Math.round(s / d)); }, [segundos, passo]); return le(); };
+  // o mesmo gesto com o celular deitado na mesa, na mão, em pé e com a pessoa deitada na cama
+  for (const simples of [false, true]) {
+    for (const angulo of [5, 30, 55, 80, 90, 110]) {
+      for (const [lado, jeito, [x, y]] of [['a direita', { lado: 14 }, [1, 0]], ['a esquerda', { lado: -14 }, [-1, 0]], ['o topo', { alto: 14 }, [0, -1]], ['a base', { alto: -14 }, [0, 1]], ['a direita, como um volante,', { roda: 24 }, [1, 0]]]) {
+        if (jeito.roda && angulo < 50) continue; // perto da mesa, girar como um volante não baixa lado nenhum
+        if (simples && jeito.lado && angulo > 60) continue; // em pé, virar como uma porta também não, e sem giroscópio não há como saber
+        await segura({ segura: angulo, simples });
+        await passa(20);
+        await segura({ segura: angulo, simples, ...jeito });
+        const v = await passa(0.6);
+        const [certo, torto] = [v.x * x + v.y * y, Math.abs(v.x * y) + Math.abs(v.y * x)];
+        if (certo < 0.35 || torto > 0.3) anota(`com o celular${simples ? ' sem giroscópio' : ''} a ${angulo} graus, a pessoa baixa ${lado} e a cena responde ${v.x.toFixed(2)} para o lado e ${v.y.toFixed(2)} para baixo`, nome);
+      }
+    }
+  }
+  // parado de um jeito novo, este vira o meio; quem volta, volta para o outro lado sem demora
+  await segura();
+  await passa(20);
+  await segura({ lado: 20 });
+  if ((await passa(0.6)).x < 0.5) anota('inclinar 20 graus quase não mexe na cena', nome);
+  const depois = await passa(14);
+  if (Math.abs(depois.x) > 0.15) anota(`a pessoa continua com o celular inclinado e, 14 s depois, a cena ainda está de lado (${depois.x.toFixed(2)})`, nome);
+  // nenhum quadro dá tranco: nem quando a pessoa deita o celular de uma vez, nem quando ele passa pela vertical, onde os ângulos do sensor pulam
+  const deita = (de, ate, n) => Array.from({ length: n }, (_, i) => ({ segura: de[0] + ((ate[0] - de[0]) * (i + 1)) / n, lado: de[1] + ((ate[1] - de[1]) * (i + 1)) / n }));
+  const caminho = [...deita([50, 0], [10, 45], 12), ...deita([10, 45], [86, 0], 18), ...Array.from({ length: 60 }, (_, i) => ({ segura: 86 + i * 0.13, lado: 18 * Math.sin(i * 0.2), roda: 6 * Math.sin(i * 0.3) }))];
+  for (const simples of [false, true]) {
+    await segura({ simples });
+    let antes = await passa(20);
+    let tranco = 0;
+    for (const jeito of caminho) {
+      await segura({ ...jeito, simples });
+      const v = await passa(1 / 60, 1 / 60);
+      tranco = Math.max(tranco, Math.hypot(v.x - antes.x, v.y - antes.y));
+      antes = v;
+    }
+    if (!(tranco < 0.22)) anota(`a cena dá um tranco quando o celular${simples ? ' sem giroscópio' : ''} muda de posição (${tranco.toFixed(2)} em um só quadro)`, nome);
+  }
+  // inclinar com calma não faz vento, nem em tela de 120 quadros por segundo, que tem o dobro de quadros por leitura. Sacudir faz, e ele passa
+  await segura();
+  await passa(20);
+  for (let i = 1; i <= 36; i++) {
+    await segura({ lado: i * 0.8 });
+    await passa(1 / 60, 1 / 120);
+  }
+  if ((await le()).vento > 0.05) anota(`a pessoa inclina o celular com calma e venta nas folhas (${(await le()).vento.toFixed(2)})`, nome);
+  await segura();
+  if ((await passa(20)).vento > 0.02) anota('venta nas folhas com o celular parado', nome);
+  for (let i = 0; i < 40; i++) {
+    await segura({ lado: 14 * Math.sin(i * 0.55), alto: 9 * Math.cos(i * 0.55) });
+    await passa(1 / 60, 1 / 60);
+  }
+  const { vento } = await le();
+  if (vento < 0.4) anota(`a pessoa sacode o celular e não venta nas folhas (${vento.toFixed(2)})`, nome);
+  await segura();
+  if ((await passa(7)).vento > 0.03) anota('o vento nas folhas não passa', nome);
+  // inclinado para os dois lados, com muito e pouco papel: nenhuma folha da conta sai cortada
+  await vai(p, '.pilhas');
+  await p.waitForTimeout(90);
+  for (const lado of [-25, 25]) {
+    for (const [a, b] of [[1, 5], [2, 60], [3, 60], [5, 95], [8, 120], [15, 240]]) {
+      await segura();
+      await p.evaluate(([a, b]) => {
+        const campos = [['#pessoas', a], ['#minutos', b]].map(([s, v]) => Object.assign(document.querySelector(s), { value: v }));
+        campos[0].dispatchEvent(new Event('input', { bubbles: true }));
+        __teste.estado.semDesenho = false;
+        __teste.passo(0.05, 80);
+      }, [a, b]);
+      await segura({ lado });
+      const cortada = await p.evaluate(() => {
+        __teste.passo(0.05, 12);
+        const pilhas = document.querySelector('#pilhas');
+        const { width: w, height: h } = pilhas;
+        const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+        g.drawImage(pilhas, 0, 0);
+        const borda = [[0, 0, w, 1], [0, h - 1, w, 1], [0, 0, 1, h], [w - 1, 0, 1, h]];
+        return borda.some((r) => g.getImageData(...r).data.some((v, i) => i % 4 === 3 && v > 30));
+      });
+      if (cortada) anota(`com o celular inclinado, uma folha da conta sai cortada (${a} pessoas, ${b} minutos)`, nome);
+    }
+  }
+  await p.context().close();
+}
+
+/** Dá para ler em cima das cenas de luz: na página parada e na viva, com o celular reto ou todo inclinado, que leva a luz de um lado para o outro.
+    No celular, a altura é a que sobra com as barras do navegador à vista: quanto mais baixo, mais perto da luz o título fica. */
+async function luzes(tela, parada = false) {
+  const nome = `contraste${parada ? ' parado' : ''}, ${tela[0]}x${tela[1]}`;
+  const p = await abre(nome, tela, { ...(tela[0] < 1000 && TOQUE), ...(parada && { reducedMotion: 'reduce' }) });
+  if (parada) await p.waitForTimeout(500);
+  else await comeca(p);
+  for (const [parte, quanto] of [['.capa', 0], ['.papelada', 0.18], ['.papelada', 0.7], ['.sobre', 1], ['.contato', 0], ['.contato', 1]]) {
+    await p.evaluate(([s, q]) => {
+      const r = document.querySelector(s).getBoundingClientRect();
+      scrollTo({ top: r.top + scrollY + (r.height - innerHeight) * q, behavior: 'instant' });
+    }, [parte, quanto]);
+    await p.waitForTimeout(120);
+    if (parte === '.sobre' && !parada) await p.waitForFunction(() => (__teste.passo(0.05), __teste.vale.pronto), null, { timeout: 15000, polling: 100 });
+    for (const [lado, x, y] of [['', 0, 0], ['direita', 1, 0], ['esquerda', -1, 0], ['base', 0, 1], ['topo', 0, -1]].slice(0, parada || tela[0] > 1000 ? 1 : 5)) {
+      if (!parada) {
+        await p.evaluate(([x, y]) => {
+          const { estado } = __teste;
+          estado.balanco.quadro = () => Object.assign(estado.balanco, { x, y });
+          for (let i = 70; i--; ) {
+            estado.semDesenho = i > 0;
+            __teste.passo(0.05);
+          }
+        }, [x, y]);
+        await assenta(p);
+      }
+      for (const s of (await contraste(p, `${parte} :is(h1, h2, p:not(.acoes), .elo)`)).fracos) anota(`${parte}: a luz da cena apaga o texto${lado && ` com o celular inclinado (${lado})`}: ${s}`, nome);
+    }
+  }
+  await p.context().close();
+}
+
+/** O aparelho que só libera o sensor depois de um toque: o botão aparece na cena das folhas, pede e sai. resposta: o que a pessoa escolhe. */
+async function licenca(tela, resposta) {
+  const nome = `licença ${resposta}, ${tela[0]}px`;
+  const p = await abre(nome, tela, { ...TOQUE, permissions: MOVIMENTO }, vigiaSensor(resposta));
+  await comeca(p);
+  await p.evaluate(() => {
+    const { y } = __teste.gesto.paradas().find((q) => q.filme); // a primeira parada das folhas
+    scrollTo({ top: y, behavior: 'instant' });
+  });
+  await anda(p, 2);
+  await assenta(p);
+  const botao = p.locator('.balanca');
+  const aparece = () => botao.evaluateAll((l) => l.some((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.offsetHeight > 0));
+  if (await p.evaluate(() => __sensor.ouve)) anota('a página ouve o sensor antes de a pessoa deixar', nome);
+  if (!(await aparece())) {
+    anota('o aparelho pede permissão para usar o sensor, e não há onde a pessoa tocar', nome);
+    return p.context().close();
+  }
+  for (const s of [...(await sobras(p)), ...(await leitura(p, true))]) anota(s, nome);
+  const { fora, atras, baixo } = await p.evaluate(() => {
+    const r = document.querySelector('.balanca').getBoundingClientRect();
+    const bate = (q) => q.width && r.left < q.right + 6 && r.right > q.left - 6 && r.top < q.bottom + 6 && r.bottom > q.top - 6;
+    return { fora: r.left < 8 || r.right > innerWidth - 8 || r.bottom > innerHeight - 8, atras: [...document.querySelectorAll('.passa .mostra')].some((e) => bate(e.getBoundingClientRect())), baixo: r.height };
+  });
+  if (fora) anota('o botão que liga o sensor sai da tela', nome);
+  if (atras) anota('o botão que liga o sensor encosta nos de passar a página', nome);
+  if (baixo < 44) anota(`o botão que liga o sensor tem ${Math.round(baixo)}px de altura (mínimo 44)`, nome);
+  await foto(p, `licenca-${tela[0]}`);
+  const titulo = () => p.$eval('.passo h2', (e) => Math.round(e.getBoundingClientRect().top));
+  const antes = await titulo();
+  const r = await botao.boundingBox();
+  await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); // pelo ponto da tela, como um dedo: botao.tap() rolaria a página
+  await anda(p, 0.4);
+  await assenta(p);
+  const sumiu = !(await aparece());
+  if (sumiu !== ['granted', 'denied'].includes(resposta)) anota(sumiu ? 'a pessoa fechou o pedido sem escolher, e o botão sumiu' : 'a pessoa respondeu e o botão continua ali', nome);
+  if (Math.abs((await titulo()) - antes) > 1) anota('o título pula quando o botão que liga o sensor sai', nome);
+  const segura = await pegaCelular(p);
+  const x = [];
+  for (const lado of [0, 16]) {
+    await segura({ lado });
+    await anda(p, 0.6);
+    x.push(await p.evaluate(() => __teste.estado.balanco.x));
+  }
+  if (resposta === 'granted' ? x[1] - x[0] < 0.4 : Math.abs(x[1]) > 0.01) anota(resposta === 'granted' ? 'a pessoa deixou usar o sensor, e as folhas não seguem o celular' : 'a pessoa não deixou usar o sensor, e ele está ligado', nome);
+  await p.context().close();
+}
+
+/** No computador e na página sem movimento o sensor fica quieto: ninguém o ouve, ninguém pede permissão e o botão não aparece. */
+async function semSensor(nome, tela, opcoes) {
+  const p = await abre(nome, tela, opcoes, vigiaSensor());
+  if (opcoes.reducedMotion) await p.waitForTimeout(700);
+  else await comeca(p);
+  const { ouve, pede } = await p.evaluate(() => __sensor);
+  if (ouve || pede) anota('a página liga o sensor de movimento onde ele não serve para nada', nome);
+  if (await p.evaluate(() => document.querySelector('.balanca')?.offsetHeight > 0)) anota('o botão que liga o sensor aparece onde ele não serve para nada', nome);
+  await p.context().close();
+}
+
 /** A conta das horas nos extremos e o caminho dela até o WhatsApp. */
 async function conta(tela, numero) {
   const nome = `conta, ${tela[0]}px`;
@@ -1671,6 +2037,13 @@ if (lido) {
     ...[[390, 844], [1440, 900]].map((t) => [`link direto ${t[0]}px`, () => linkDireto(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`aparelho lento ${t[0]}px`, () => lento(t)]),
     ...[[320, 568], [390, 844], [534, 858], [568, 320], [667, 340], [844, 390], [1024, 768], [1366, 625], [1440, 900]].map((t) => [`sistema ${t[0]}px`, () => sistema(t)]),
+    ...[[320, 568], [390, 844], [844, 390], [820, 1180]].map((t) => [`celular na mão ${t[0]}px`, () => balanco(t)]),
+    ...[[320, 568], [360, 640], [375, 553], [390, 664], [667, 331], [844, 340], [820, 1180], [1440, 900]].map((t) => [`contraste ${t[0]}px`, () => luzes(t)]),
+    ...[[320, 568], [375, 553], [390, 664], [667, 331], [844, 340], [1440, 900]].map((t) => [`contraste parado ${t[0]}px`, () => luzes(t, true)]),
+    ...[[320, 568], [360, 640], [390, 844], [430, 932], [568, 320], [667, 375], [844, 390], [820, 1180]].map((t) => [`licença sim ${t[0]}px`, () => licenca(t, 'granted')]),
+    ...['denied', 'prompt'].map((r) => [`licença ${r === 'denied' ? 'não' : 'sem escolha'} 390px`, () => licenca([390, 844], r)]),
+    ['sensor no computador', () => semSensor('sensor no computador', [1440, 900], {})],
+    ['sensor sem movimento', () => semSensor('sensor sem movimento', [390, 844], { ...TOQUE, reducedMotion: 'reduce' })],
     ...[[390, 844], [1440, 900]].map((t) => [`conta ${t[0]}px`, () => conta(t, lido.numero)]),
     ...[[320, 568], [390, 844], [534, 858], [844, 390], [1280, 720], [1440, 900]].map((t) => [`pilhas ${t[0]}px`, () => pilhas(t)]),
     ...[[320, 568], [360, 640], [390, 844], [430, 932], [568, 320], [640, 360], [844, 390], [1440, 900]].map((t) => [`recado ${t[0]}px`, () => recado(t, lido.numero)]),

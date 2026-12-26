@@ -12,7 +12,7 @@ const liga = (el, classe, sim) => {
   if (el.classList.contains(classe) !== sim) el.classList.toggle(classe, sim);
 };
 
-/** A luz do mouse nas partes escuras do site. */
+/** A luz do mouse nas partes escuras do site. No celular, ela corre para o lado mais baixo. */
 export class Lampada {
   constructor(secao) {
     this.secao = secao;
@@ -29,8 +29,8 @@ export class Lampada {
     if (!this.tela.sim) return;
     const usa = e.mouse.ativo && e.mouse.fino;
     const t = e.tempo;
-    this.x = amortece(this.x, usa ? e.mouse.x : innerWidth * (0.5 + 0.3 * Math.sin(t * 0.3)), usa ? 5 : 1.2, e.dt);
-    this.y = amortece(this.y, usa ? e.mouse.y : innerHeight * (0.45 + 0.25 * Math.cos(t * 0.23)), usa ? 5 : 1.2, e.dt);
+    this.x = amortece(this.x, usa ? e.mouse.x : innerWidth * (0.5 + 0.3 * Math.sin(t * 0.3) + 0.4 * e.balanco.x), usa ? 5 : 1.2, e.dt);
+    this.y = amortece(this.y, usa ? e.mouse.y : innerHeight * (0.45 + 0.25 * Math.cos(t * 0.23) + 0.3 * e.balanco.y), usa ? 5 : 1.2, e.dt);
     this.v = amortece(this.v, usa ? 1 : 0.55, 3, e.dt);
     const topo = this.secao.getBoundingClientRect().top;
     this.el.style.transform = `translate(${this.x.toFixed(1)}px, ${(this.y - topo).toFixed(1)}px)`;
@@ -244,12 +244,12 @@ export class RaioX {
     if (!this.tela.sim) return;
     const q = this.el.getBoundingClientRect();
     if (q.width < 10) return;
-    const { mouse } = e;
+    const { mouse, balanco } = e;
     const dentro = mouse.ativo && mouse.x > q.left && mouse.x < q.right && mouse.y > q.top && mouse.y < q.bottom;
     const t = e.tempo;
     const alvo = dentro
       ? [mouse.x - q.left, mouse.y - q.top]
-      : [q.width * (0.5 + 0.31 * Math.sin(t * 0.55)), q.height * (0.5 + 0.27 * Math.sin(t * 0.83 + 1))];
+      : [q.width * prende(0.5 + 0.31 * Math.sin(t * 0.55) + 0.4 * balanco.x, 0.12, 0.88), q.height * prende(0.5 + 0.27 * Math.sin(t * 0.83 + 1) + 0.4 * balanco.y, 0.15, 0.85)]; // o celular que pende a faz escorregar
     if (this.x === null) [this.x, this.y] = alvo;
     const ritmo = dentro ? 14 : 2.2;
     this.x = amortece(this.x, alvo[0], ritmo, e.dt);

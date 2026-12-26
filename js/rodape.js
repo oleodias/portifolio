@@ -36,22 +36,19 @@ export class Rodape {
   quadro(e) {
     const subiu = e.rolagem + innerHeight - this.topo; // quanto do rodapé já entrou na tela, em px
     if (subiu < this.altura - this.alto * 1.1) return;
-    const { mouse } = e;
+    // as letras crescem na direção do mouse, como as da capa. Com o celular inclinado, a onda corre para o lado mais baixo
+    const usa = e.mouse.ativo && e.mouse.fino;
+    const onda = usa ? { x: e.mouse.x, y: e.mouse.y + e.rolagem, forca: 1 } : e.balanco.onda(0, innerWidth);
     const junto = suave(faixa(subiu, this.altura - this.alto, this.altura - 2));
     for (const p of this.palavras) {
       p.longe.alvo = 1 - junto;
       const x = p.lado * p.longe.anda(e.dt) * innerWidth * 0.16;
       const t = Math.abs(x) < 0.05 ? 'none' : `translateX(${x.toFixed(1)}px)`;
       if (t !== p.visto) p.el.style.transform = p.visto = t;
-      // as letras crescem na direção do mouse, como as da capa crescem na direção da luz
       for (const l of p.letras) {
-        let alvo = 0;
-        if (mouse.ativo && mouse.fino) {
-          const dx = (mouse.x - l.x - x) / (this.corpo * 0.4);
-          const dy = (mouse.y + e.rolagem - l.y) / (this.corpo * 0.62);
-          alvo = Math.exp(-(dx * dx + dy * dy));
-        }
-        l.alto = amortece(l.alto, alvo, 9, e.dt);
+        const dx = (onda.x - l.x - x) / (this.corpo * 0.4);
+        const dy = ((onda.y ?? l.y) - l.y) / (this.corpo * 0.62);
+        l.alto = amortece(l.alto, onda.forca * Math.exp(-(dx * dx + dy * dy)), 9, e.dt);
         const cresce = l.alto < 0.002 ? 'none' : `scaleY(${(1 + l.alto * 0.17).toFixed(3)})`;
         if (cresce !== l.visto) l.el.style.transform = l.visto = cresce;
       }

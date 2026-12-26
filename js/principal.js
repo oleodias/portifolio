@@ -1,4 +1,5 @@
-// Liga tudo: tamanho da tela, mouse, rolagem e qual cena desenhar em cada momento.
+// Liga tudo: tamanho da tela, mouse, celular na mão, rolagem e qual cena desenhar em cada momento.
+import { Balanco } from './balanco.js';
 import { Capa } from './capa.js';
 import { Conta } from './conta.js';
 import { Contato } from './contato.js';
@@ -32,6 +33,7 @@ const estado = {
   espera: false, // a página anda sozinha e ainda está longe: a cena seguinte espera para se apresentar
   h: innerHeight,
   mouse: { x: 0, y: 0, ativo: false, fino: false, quando: -99 },
+  balanco: null, // para onde o celular pende na mão
 };
 
 function mouse() {
@@ -73,6 +75,7 @@ async function comeca() {
   const aVista = [riscos('.servico .antes', espera), entradas(espera)];
   mouse();
   const gesto = new Gesto();
+  const balanco = (estado.balanco = new Balanco(() => papeis.mede()));
 
   // o aparelho não acompanhou, ou a placa de vídeo caiu: os desenhos parados assumem e o resto da página continua
   const desliga = () => {
@@ -145,6 +148,7 @@ async function comeca() {
     estado.rolagem = scrollY;
     if (estado.semPalco) estado.semDesenho = true;
     if (estado.mouse.ativo && estado.tempo - estado.mouse.quando > (estado.mouse.fino ? 9 : 2.6)) estado.mouse.ativo = false;
+    balanco.quadro(estado);
     if (capa.inicio === null) {
       capa.comeca(estado.tempo, demorou || scrollY > 40);
       raiz.classList.remove('espera');
