@@ -3,9 +3,9 @@ import { JANELAS } from './papeis.js';
 import { MOMENTOS } from './projetos.js';
 import { $, $$, prende, umaColuna } from './util.js';
 
-const FOLGA = 12; // entre o que se lê e o botão "Continuar", em px
+const FOLGA = 12; // entre o que se lê e os botões "Voltar" e "Continuar", em px
 const APERTO = 8; // por tão pouco não se cria outra parada: o que não coube fica mais justo na tela, em px
-const FIGURA = 'img, canvas, .vale, .janela, .divine-palco > *'; // pode passar por baixo do botão
+const FIGURA = 'img, canvas, .vale, .janela, .divine-palco > *'; // pode passar por baixo dos botões
 const INTEIRO = `p, h2, h3, ${FIGURA}`; // não se divide
 
 /** Cenas presas na tela: entre que pontos da rolagem delas (0 a 1) o que se lê está inteiro. */
@@ -14,7 +14,7 @@ const PRESAS = { '.papelada': JANELAS.map(([, de, ate]) => [de, ate]), '.divine'
 const filhos = (e) => [...e.children];
 
 /** A altura de um elemento na página, sem contar o movimento de quem está entrando nem o das cenas presas na tela. */
-const topoDe = (e) => {
+export const topoDe = (e) => {
   let y = 0;
   while (e) {
     if (e.matches('.papelada-fixa, .divine-fixa')) e = e.parentElement; // a cena presa desce com a tela: vale onde a parte dela começa
@@ -25,12 +25,28 @@ const topoDe = (e) => {
 };
 const vaoDe = (e) => [topoDe(e), topoDe(e) + e.offsetHeight];
 
+/** A borda direita, também sem contar o movimento. */
+export const bordaDe = (e) => {
+  let x = e.offsetWidth;
+  for (; e; e = e.offsetParent) x += e.offsetLeft;
+  return x;
+};
+
+/** Até onde o que se lê vai, à direita. O que se mexe ou se escreve sozinho vale pelo lugar que guarda: se não, a parada mudaria junto. */
+const ladoDe = (e) => {
+  const caixas = e.matches('.peca, .fila, .escrita') ? [e] : $$('.palavra', e);
+  if (caixas.length) return Math.max(...caixas.map(bordaDe));
+  const texto = document.createRange();
+  texto.selectNodeContents(e);
+  return texto.getBoundingClientRect().right;
+};
+
 /**
  * A lista das paradas, de cima para baixo.
  *   y        onde a página para
  *   de, ate  entre que alturas a cena já está inteira
  *   filme    chega-se a ela com a cena presa na tela: a rolagem passa a animação
- * cima é a altura do topo do site; botao, o lugar do "Continuar" na janela, se ele estiver à vista.
+ * cima é a altura do topo do site; botao, o lugar dos dois botões na janela, se eles existirem.
  */
 export function paradas(cima, botao) {
   const h = innerHeight;
@@ -49,13 +65,10 @@ export function paradas(cima, botao) {
     if (!e.matches(INTEIRO) && (e.matches('figure') || alto > canto.top - FOLGA - teto)) {
       return filhos(e).flatMap((f) => (getComputedStyle(f).position === 'absolute' ? [] : pecas(f, canto)));
     }
-    const texto = document.createRange();
-    texto.selectNodeContents(e);
-    const { right } = (e.matches('.peca, .fila') ? e : texto).getBoundingClientRect();
     const figura = e.matches(FIGURA);
     // até onde ela desce na janela: a figura vai até a borda; o texto fica em cima do botão ou, se couber, ao lado
     const chao = figura ? h : canto.top - FOLGA;
-    const lado = !figura && right < canto.left - FOLGA ? canto.bottom : chao;
+    const lado = !figura && ladoDe(e) < canto.left - FOLGA ? canto.bottom : chao;
     const atras = canto !== semBotao && lado === chao && !e.closest('.demo');
     const y0 = topoDe(e);
     return [{ y0, y1: y0 + alto, figura, chao, lado, peso: !atras ? 0.3 : $('.botao', e) ? 2 : 0.8 }]; // um botão atrás do outro parece defeito
@@ -88,8 +101,8 @@ export function paradas(cima, botao) {
   presa('.divine', [...filhos($('.divine-texto')), ...filhos($('.divine-palco'))]);
   corre(vaoDe($('.lista')), $$('.lista li').flatMap((li) => filhos(li.firstElementChild)), { fundo: [topoDe($('.projetos')), topoDe($('.esteira'))], inteira: 'meio' });
   corre([topoDe($('.sobre')), topoDe($('.esteira'))], [...filhos($('.sobre-texto')), ...(uma ? [$('.vale')] : [])]);
-  corre(vaoDe($('.contato')), filhos($('.contato-texto')), { canto: semBotao }); // daqui em diante o botão já saiu (js/gesto.js)
-  corre(vaoDe($('.rodape')), filhos($('.rodape')), { canto: semBotao, inteira: 'fim' });
+  corre(vaoDe($('.contato')), filhos($('.contato-texto')));
+  corre(vaoDe($('.rodape')), filhos($('.rodape')), { canto: semBotao, inteira: 'fim' }); // aqui os botões já saíram (js/gesto.js)
 
   /** O que se perde parando em y: texto cortado na borda ou atrás do botão, e um pedaço da parte vizinha. */
   const perde = (y, fundo) => {

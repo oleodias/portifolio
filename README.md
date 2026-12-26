@@ -19,7 +19,9 @@
 
 Uma página só, que atravessa uma noite de trabalho. Começa às 18:30, no fim do expediente, passa pela papelada, amanhece com a tarefa riscada e termina às 8 horas, no novo expediente. O relógio no topo anda junto com a rolagem.
 
-**Um gesto, uma cena.** Um giro da rodinha, a tecla Page Down ou o botão **Continuar** levam direto à cena seguinte, e a animação passa sozinha no caminho. No celular a página também rola com o dedo, como sempre. A barra de rolagem e as setas do teclado ficam livres.
+**Um clique, uma cena.** Os botões **Voltar** e **Continuar** passam as páginas como um filme: as faixas de cinema fecham, a câmera anda até a cena seguinte, a animação passa no caminho e as faixas abrem. A linha laranja mostra quanto do filme já passou. Um giro da rodinha e as teclas Page Up e Page Down fazem o mesmo.
+
+Os links do menu são um **corte**: as faixas se encontram e abrem já na cena pedida. No celular a página também rola com o dedo, como sempre. A barra de rolagem e as setas do teclado ficam livres.
 
 | Parte | O que acontece |
 |---|---|
@@ -61,7 +63,8 @@ Abrir o `index.html` com dois cliques mostra a página parada, sem as animaçõe
 | Silhueta: cabelo, nariz, gola | desenho `<svg id="figura">` no `index.html`. Depois rode `node ferramentas/imagens.mjs`, que refaz o ícone e a imagem do link. |
 | Dias úteis usados na conta das horas | `js/conta.js`, em `DIAS_UTEIS` |
 | Horários e frases do relógio | começo de `js/topo.js` |
-| Tempo da passagem entre as cenas | começo de `js/gesto.js`, em `FILME` e `CORRIDA` |
+| Tempo da passagem entre as cenas | começo de `js/gesto.js`, em `FILME` e `TROCA` |
+| Botões Voltar e Continuar, faixas de cinema | `css/estilo.css`, em `.passa` e `.cinema` |
 | Lugar onde a página para | `js/paradas.js`. Uma parte nova do site entra na lista "a página, de cima para baixo". |
 | Paisagem do Sobre: lugar do Cristo, postes, carros | começo de `js/vale.js`. Para mudar os desenhos, veja [A paisagem](#a-paisagem). |
 
@@ -74,7 +77,7 @@ HTML, CSS e JavaScript puros. Não tem instalação, não tem etapa de build e n
 | Arquivo | O que faz |
 |---|---|
 | `js/principal.js` | Liga tudo e escolhe a cena de cada altura da página |
-| `js/gesto.js`, `paradas.js` | O botão Continuar, a passagem de uma cena à outra e o lugar de cada parada |
+| `js/gesto.js`, `paradas.js` | Os botões Voltar e Continuar, a passagem de uma cena à outra, o corte dos links e o lugar de cada parada |
 | `js/capa.js`, `silhueta.js`, `olhar.js` | A capa e a cabeça que segue o mouse |
 | `js/ceu.js`, `gl.js` | O céu, a luz e os raios |
 | `js/palco.js`, `ritmo.js` | Onde fica a tela das cenas e a nitidez delas, conforme a força do aparelho |
@@ -113,7 +116,7 @@ node ferramentas/imagens.mjs --vale
 
 ### Em aparelhos diferentes
 
-Quem prefere menos movimento ou está sem JavaScript vê a página inteira, parada. Com menos movimento, o botão Continuar pula de uma parte à outra sem deslizar. A silhueta usa todos os pontos da tela, no computador e no celular. Se o aparelho não acompanha, primeiro as cenas pesadas perdem um pouco de nitidez e, em último caso, os desenhos parados assumem.
+Quem prefere menos movimento ou está sem JavaScript vê a página inteira, parada. Com menos movimento, os botões pulam de uma parte à outra sem deslizar e sem as faixas de cinema. A silhueta usa todos os pontos da tela, no computador e no celular. Se o aparelho não acompanha, primeiro as cenas pesadas perdem um pouco de nitidez e, em último caso, os desenhos parados assumem.
 
 ---
 
@@ -123,7 +126,7 @@ Quem prefere menos movimento ou está sem JavaScript vê a página inteira, para
 node ferramentas/conferir.mjs
 ```
 
-Abre o site em mais de dez tamanhos de tela, do celular ao computador, e responde "Tudo certo." ou a lista do que está errado: arquivo faltando, texto cortado, coberto ou difícil de ler, tela vazia, cena que não passa com um gesto só, menu que para no lugar errado, rosto que muda de formato quando a cabeça vira, animação que pula, conta das horas errada e mensagem do WhatsApp diferente do que está na tela. Também testa computador lento, sem placa de vídeo e internet ruim.
+Abre o site em mais de dez tamanhos de tela, do celular ao computador, e responde "Tudo certo." ou a lista do que está errado: arquivo faltando, texto cortado, coberto ou difícil de ler, tela vazia, cena que não passa com um clique só, passagem com tranco, menu que para no lugar errado, rosto que muda de formato quando a cabeça vira, animação que pula, conta das horas errada e mensagem do WhatsApp diferente do que está na tela. Também testa computador lento, sem placa de vídeo e internet ruim.
 
 Precisa do [Node](https://nodejs.org) 22 ou mais novo e do Playwright, que se instala uma vez:
 

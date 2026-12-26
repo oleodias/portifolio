@@ -18,7 +18,7 @@ Não desfazer sem ele pedir.
 - **O campo do contato mostra que ali se digita:** uma barrinha pisca no início da linha e um exemplo se escreve ao lado. O que a pessoa vê na tela é o que chega ao WhatsApp.
 - **Sobre:** a paisagem é Encantado de verdade: o relevo, o rio Taquari e as ruas saem do mapa. O Cristo Protetor aparece de costas, iluminado, como quem está no morro vê o sol nascer. Nenhuma frase embaixo dela.
 - **A faixa de ferramentas não reage à rolagem:** as palavras andam devagar, sempre no mesmo passo.
-- **Fácil para quem não é da área: um gesto, uma cena.** Um giro da rodinha, a tecla Page Down ou o botão "Continuar" passam uma cena inteira, com a animação no caminho. A página não anda sem a pessoa pedir.
+- **Fácil para quem não é da área: um clique, uma cena.** Os botões "Voltar" e "Continuar" passam as páginas. A troca é um pouco demorada, como um filme, com faixas de cinema e a animação no caminho. A rodinha e as teclas de página fazem o mesmo. A página não anda sem a pessoa pedir.
 - **O risco é a assinatura do site:** o que era manual aparece riscado e, embaixo, como fica.
 - **Rodapé:** "Leonardo Dias" de uma margem à outra, com os links e só informação verdadeira.
 - **Sem jeito de modelo pronto:** nada de frase de efeito, etiqueta em maiúsculas em cima dos títulos ou numeração 01, 02, 03.
@@ -35,11 +35,14 @@ A classe do `<html>` diz em que estado a página está:
 | `espera` | Esperando as cenas de luz, por no máximo 4,5 s. Depois volta para `calmo`. |
 | `vivo` + `anima` | Tudo funcionando. |
 | `sem-palco` | O aparelho não acompanhou ou a placa de vídeo caiu: os desenhos parados assumem, a papelada encolhe e o resto continua animado. |
-| `desliza` | Os links do menu podem deslizar. Entra depois de carregar, para o link direto (`…/#contato`) já abrir no lugar. |
 
-- **Paradas** (`js/paradas.js`): são calculadas a cada gesto, pelo que cabe inteiro na tela. Não há altura escrita à mão. Parte nova entra na lista "a página, de cima para baixo"; se ela ficar presa na tela, entra também em `PRESAS`, com os momentos em que o texto está inteiro. A cena que não cabe entre o topo e o botão vira duas paradas: para evitar isso, aperte as medidas dela nos `@media` de tela baixa do `css/estilo.css`.
-- **Passagem** (`js/gesto.js`): no toque, quem rola é o dedo, e o arquivo só termina a cena presa que ficou pela metade. Barra de rolagem, setas, Tab, links e Ctrl com a rodinha são do navegador e sempre vencem. Se o desenho das cenas parar, a rodinha volta a ser dele.
-- **Botão "Continuar":** laranja, para não parecer o do WhatsApp. Some no contato, onde pareceria o botão de mandar, e com o celular deitado, onde cobriria o texto. Nasce escondido e aparece quando o `js/gesto.js` liga.
+- **Paradas** (`js/paradas.js`): são calculadas a cada gesto, pelo que cabe inteiro na tela. Não há altura escrita à mão. O que se mexe é medido pelo lugar dele parado (`topoDe()` e `bordaDe()`): se não, a parada muda no meio do caminho. Parte nova entra na lista "a página, de cima para baixo"; se ela ficar presa na tela, entra também em `PRESAS`, com os momentos em que o texto está inteiro. A cena que não cabe entre o topo e os botões vira duas paradas: para evitar isso, aperte as medidas dela nos `@media` de tela baixa do `css/estilo.css`.
+- **Passagem** (`js/gesto.js`): no toque, quem rola é o dedo, e o arquivo só termina a cena presa que ficou pela metade. Barra de rolagem, setas, Tab e Ctrl com a rodinha são do navegador e sempre vencem. Se o desenho das cenas parar, a rodinha e os links voltam a ser dele.
+- **Links da página** são um corte: as faixas fecham, o navegador leva a página no escuro, com o endereço e o foco, e elas abrem na cena pedida. As cenas do meio não passam correndo.
+- **A cena se apresenta quando a câmera chega:** enquanto falta mais de meio segundo de passagem, `estado.espera` segura os textos que entram, o risco e a planilha que vira sistema. Só os títulos sobem junto com a câmera.
+- **Faixas de cinema** (`.cinema`): ficam na frente do topo e atrás dos botões. Nunca podem sobrar na frente da página: se o desenho parar no meio, `#socorre()` tira as faixas.
+- **Botões "Voltar" e "Continuar":** "Continuar" é laranja, para não parecer o do WhatsApp. No contato ele diz "Créditos", porque ao lado do campo pareceria o botão de mandar. Na capa não há "Voltar", e no rodapé os dois saem da frente do nome grande. Em uma coluna, "Voltar" é só a seta. Com o celular deitado, os dois são setas em pé na beirada, e o texto guarda o lugar deles. Se a pessoa rola com o dedo e o botão do WhatsApp ou o da conta passa por baixo, são eles que saem. Nascem escondidos e aparecem quando o `js/gesto.js` liga.
+- **Um clique leva à última página inteira:** no computador, o rodapé cabe em uma tela, dos links ao nome. O link "Contato" dele só aparece em uma coluna, onde o topo não tem menu.
 - **Página que parou:** o que está à vista termina de entrar e de ser riscado, mesmo na borda de baixo (`entradas()` e `riscos()`, em `js/texto.js`).
 - **Uma ou duas colunas:** a regra está em `umaColuna()`, em `js/util.js`, e nos `@media` do `css/estilo.css`. Mudou em um, mude no outro.
 - **Desenho que anda com o texto mora dentro da página.** O navegador rola a página na hora, e a cena só é desenhada de novo um instante depois: em uma tela presa na janela ela chega atrasada, e a página parece tremer. Por isso a paisagem fica dentro do Sobre, e o `#palco` se muda para o contato (`mora()`, em `js/palco.js`).
@@ -48,7 +51,7 @@ A classe do `<html>` diz em que estado a página está:
 - **Aparelho fraco:** `js/ritmo.js` baixa a `estado.nitidez` antes de desligar as cenas.
 - **Folha clara entra riscada** (`js/folha.js`): os riscos ficam no fim da parte anterior, embaixo do último texto e nunca por cima do rosto.
 - **Campo do contato** (`js/tarefa.js`): a prévia e o botão usam a mesma `mensagem()`, de `js/zap.js`. O campo nasce escondido e aparece quando esse arquivo liga, porque é ele que leva o texto. As frases de ajuda cabem em uma linha: se a altura mudar, o botão foge do dedo. Com o campo vazio, o botão aponta para o próprio campo, porque há lugares que abrem o link mesmo quando a página segura o clique.
-- **Pilhas da conta** (`js/conta.js`): cada folha guarda até onde já foi, então mexer no controle no meio do caminho não recomeça nada. O voo passa por baixo da frase, e a frase mais comprida já tem o lugar dela reservado.
+- **Pilhas da conta** (`js/conta.js`): cada folha guarda até onde já foi, então mexer no controle no meio do caminho não recomeça nada. O voo passa por baixo da frase, e a frase mais comprida já tem o lugar dela reservado. Em uma coluna a frase fica embaixo das pilhas, e o lugar dela é medido na hora: no celular são duas linhas.
 - **Paisagem do Sobre** (`js/vale.js`): as imagens são desenhos em tons de cinza, feitos por `ferramentas/vale.py`, `cristo.py` e `morro.py`; a cor e a luz são calculadas na hora. As medidas do começo do arquivo são as mesmas desses programas: mudou em um, mude no outro. O crédito do mapa no rodapé é condição da licença.
 - **Parte nova com medidas:** ponha as contas em `mede()`; `js/principal.js` chama de novo quando a tela muda de tamanho.
 - **`window.__teste`** só existe em `127.0.0.1`. A conferência usa para andar o tempo.

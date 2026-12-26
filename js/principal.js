@@ -29,6 +29,7 @@ const estado = {
   leve: false,
   rolagem: 0,
   folga: 120, // quanto as cenas desenham além da janela, em px
+  espera: false, // a página anda sozinha e ainda está longe: a cena seguinte espera para se apresentar
   h: innerHeight,
   mouse: { x: 0, y: 0, ativo: false, fino: false, quando: -99 },
 };
@@ -68,7 +69,8 @@ async function comeca() {
   const linhaLuz = $('.linha-luz');
   const partes = [new Fluxo(), new Quadro(), new RaioX(), new Conta(), new Titulo(), new Divine(), new Previa(), new Esteira(), new Exemplos(tarefa), new Rodape(), ...$$('.servicos, .projetos').map((s) => new Lampada(s))];
   partes.push(new Folha($('.conta'), $('.servicos'), '.servico > *'), new Folha($('.rodape'), $('.contato'), '.contato-texto > *', () => contato.peito));
-  const aVista = [riscos('.servico .antes'), entradas()];
+  const espera = () => estado.espera;
+  const aVista = [riscos('.servico .antes', espera), entradas(espera)];
   mouse();
   const gesto = new Gesto();
 
@@ -130,6 +132,9 @@ async function comeca() {
     estado.tempo += dt; // o relógio da cena é o de verdade: aparelho lento vê menos quadros, mas não espera mais pelo título
     estado.dt = Math.min(dt, 0.05); // o que é empurrado aos poucos (molas, mouse) anda em passos curtos, para não dar salto
     gesto.quadro(dt, capa.inicio !== null && estado.tempo - capa.inicio > 2.9);
+    const esperava = estado.espera;
+    estado.espera = gesto.falta > 0.5;
+    if (esperava && !estado.espera) for (const mostra of aVista) mostra(gesto.resto); // a câmera está chegando: a cena se apresenta
     // rolando com a mão, a página anda antes de o quadro novo aparecer: parada, um toque na rodinha; em movimento, bem mais
     if (scrollY !== estado.rolagem) [rolou, parada] = [estado.tempo, false];
     else if (!parada && estado.tempo - rolou > 0.1) {
@@ -178,8 +183,6 @@ function semMovimento() {
 botoesZap();
 $('.ano').textContent = new Date().getFullYear();
 const tarefa = new Tarefa();
-// os links da página deslizam, mas quem chega por um link direto (…/#contato) já para no lugar
-addEventListener('load', () => setTimeout(() => raiz.classList.add('desliza'), 300));
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) semMovimento();
 else
   comeca().catch((erro) => {

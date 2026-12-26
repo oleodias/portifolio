@@ -148,6 +148,8 @@ const FILAS = [
   { velha: ['6', 'Loja da Ana', 'caixa P', '6', '?'], historico: 'Histórico: Marina mudou o pedido da Padaria Central para separando, às 9h14.' },
 ];
 
+const VIRA = 1.1; // segundos: dá para ver as linhas virando uma a uma, mesmo quando a página chega de uma vez
+
 function novo(tag, classe, texto) {
   const e = document.createElement(tag);
   if (classe) e.className = classe;
@@ -174,6 +176,7 @@ export class Quadro {
     });
     if (parado) return this.#gira();
     this.tela = vigia(this.el, '10% 0px');
+    this.p = 0; // quanto da planilha já virou
     this.sobre = -1;
     this.el.addEventListener('pointermove', (e) => (this.sobre = this.#qual(e.clientY)));
     this.el.addEventListener('pointerleave', () => (this.sobre = -1));
@@ -191,9 +194,10 @@ export class Quadro {
     const r = this.el.getBoundingClientRect();
     const meio = (r.top + r.height / 2) / innerHeight;
     const cabe = 1 - (r.height / 2 + 84) / innerHeight; // onde o quadro já aparece inteiro, sem o botão "Continuar" na frente
-    const p = faixa(meio, 0.86, prende(cabe, 0.5, 0.8));
+    const p = e.espera ? this.p : faixa(meio, 0.86, prende(cabe, 0.5, 0.8));
+    this.p = prende(p, this.p - e.dt / VIRA, this.p + e.dt / VIRA);
     this.filas.forEach((f, i) => {
-      const virou = p > 0.12 + (i / this.filas.length) * 0.82;
+      const virou = this.p > 0.12 + (i / this.filas.length) * 0.82;
       // passar o mouse mostra como era antes
       f.mola.alvo = virou && this.sobre !== i ? 1 : 0;
       f.mola.anda(e.dt);

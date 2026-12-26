@@ -19,7 +19,6 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 html { background: var(--preto); -webkit-text-size-adjust: 100%; scroll-padding: 72px 0 96px; }
-.anima.desliza { scroll-behavior: smooth; }
 body { margin: 0; background: var(--preto); color: var(--creme); font: 400 18px/1.5 var(--texto); overflow-x: hidden; overflow-x: clip; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p, ul, dl, dd, figure { margin: 0; }
 ul { padding: 0; list-style: none; }
@@ -55,16 +54,30 @@ main, .rodape { position: relative; z-index: 1; }
   .elo:hover { text-decoration-thickness: 2px; text-underline-offset: 8px; }
 }
 
-/* Continuar: leva à cena seguinte (js/gesto.js). Laranja, para não ser confundido com o botão do WhatsApp */
-.continua { position: fixed; right: var(--margem); bottom: 28px; z-index: 15; gap: 12px; padding: 8px 20px 8px 24px; border: 0; background: var(--laranja); font: 500 18px/1.5 var(--texto); cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(20px); transition: opacity .35s, transform .5s var(--solta), visibility 0s .35s; }
-.continua[hidden] { display: none; }
-.continua.mostra { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
-.continua::before { background: #ffa057; } /* aparece na folha clara e nas partes escuras */
-.continua i { display: block; overflow: hidden; }
-.continua svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
-.continua:focus-visible { outline: 3px solid var(--creme); outline-offset: 0; box-shadow: 0 0 0 6px var(--preto); }
-@media (max-height: 720px) { .continua { bottom: 16px; min-height: 48px; } }
-@media (max-height: 500px) { .continua { display: none; } } /* celular deitado: ali ele cobriria o texto */
+/* Voltar e Continuar: os botões que passam as páginas (js/gesto.js). Laranja, para Continuar não ser confundido com o do WhatsApp */
+.passa { position: fixed; right: var(--margem); bottom: 28px; z-index: 22; display: flex; gap: 10px; pointer-events: none; } /* só o botão que aparece segura o clique */
+.passa[hidden] { display: none; }
+.passa .botao { gap: 12px; padding: 8px 20px 8px 24px; border: 0; background: var(--laranja); font: 500 18px/1.5 var(--texto); cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(20px); transition: opacity .35s, transform .5s var(--solta), visibility 0s .35s; }
+.passa:not(.licenca) .mostra { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; pointer-events: auto; }
+.passa .botao::before { background: #ffa057; } /* aparece na folha clara e nas partes escuras */
+.passa .anterior { padding: 8px 24px 8px 20px; background: #17100c; color: var(--creme); box-shadow: inset 0 0 0 1px #6b4a38; }
+.passa .anterior::before { background: #4a2413; }
+.rotulo { display: grid; } /* os dois nomes no mesmo lugar: o botão não muda de tamanho */
+.rotulo > * { grid-area: 1 / 1; transition: opacity .3s, visibility 0s; }
+.rotulo > :last-child, .no-contato .rotulo > :first-child { opacity: 0; visibility: hidden; transition-delay: 0s, .3s; }
+.no-contato .rotulo > :last-child { opacity: 1; visibility: inherit; transition-delay: 0s; }
+.passa i { display: block; overflow: hidden; }
+.passa svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.passa :focus-visible { outline: 3px solid var(--creme); outline-offset: 0; box-shadow: 0 0 0 6px var(--preto); }
+@media (max-height: 720px) { .passa { bottom: 16px; } .passa .botao { min-height: 48px; } }
+
+/* Faixas de cinema: fecham enquanto a página anda sozinha e, em um corte, até se encontrarem. A linha entre elas é o filme inteiro: mostra quanto já passou */
+.cinema { --faixa: 108px; --visto: max(var(--fechou) * var(--faixa), var(--tapou) * 50.2vh); }
+.cinema > i { position: fixed; left: 0; right: 0; top: 0; z-index: 21; height: 51vh; background: #000; transform: translateY(calc(var(--visto) - 100%)); will-change: transform; }
+.cinema > i + i { top: auto; bottom: 0; transform: translateY(calc(100% - var(--visto))); }
+.cinema > i + i::before, .cinema b { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: #33221a; }
+.cinema b { background: linear-gradient(90deg, #7a1500, var(--laranja) 70%, #ffd09a); transform: scaleX(var(--passou)); transform-origin: 0 0; }
+@media (max-height: 720px) { .cinema { --faixa: 80px; } }
 
 /* Setas: para fora do site e de volta ao topo */
 .fora::after, .elo[target]::after, .sobe::after { content: ''; display: inline-block; width: .56em; height: .56em; margin-left: .3em; background: currentColor; -webkit-mask: var(--seta) center / contain no-repeat; mask: var(--seta) center / contain no-repeat; }
@@ -75,6 +88,7 @@ main, .rodape { position: relative; z-index: 1; }
 .risca { text-decoration: none; background: linear-gradient(var(--risca), var(--risca)) 0 56% / 100% .11em no-repeat; box-decoration-break: slice; padding: 0 .12em; margin: 0 -.12em; }
 .anima .risca { background-size: 0 .11em; transition: background-size .9s var(--puxa); }
 .anima .riscado .risca, .anima .risca.riscado { background-size: 100% .11em; }
+.anima .servico .riscado .risca { transition-delay: .3s; } /* primeiro se lê, depois se risca */
 /* e toda folha clara entra riscada: js/folha.js põe os riscos no fim da parte anterior, dá a altura e engrossa cada um */
 .riscos { position: absolute; inset: auto 0 -1px; display: none; grid-auto-rows: minmax(0, 1fr); pointer-events: none; }
 .anima .riscos { display: grid; }
@@ -343,6 +357,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 .rodape-colunas, .rodape-linha { display: grid; grid-template-columns: var(--colunas); }
 .rodape-colunas p { margin-bottom: 14px; font-size: 16px; color: #5b4636; }
 .rodape-colunas a { display: inline-block; font-size: clamp(24px, 2.1vw, 38px); font-weight: 500; line-height: 1.4; letter-spacing: -.01em; white-space: nowrap; text-decoration: none; background: linear-gradient(currentColor, currentColor) 100% 92% / 0 2px no-repeat; transition: background-size .45s var(--puxa); }
+.sem-menu { display: none; } /* só em uma coluna, onde o topo não tem menu */
 .volta { margin-top: clamp(14px, 2.4vh, 28px); }
 @media (hover: hover) { .rodape-colunas a:hover { background-position: 0 92%; background-size: 100% 2px; } }
 .rodape-linha { margin-top: auto; padding: 72px 0 14px; border-bottom: 1px solid #cdb698; font-size: 16px; color: #5b4636; }
@@ -384,7 +399,11 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   body { font-size: 17px; }
   .topo { height: 60px; font-size: 16px; }
   .topo nav { display: none; }
-  .continua { bottom: 16px; min-height: 48px; padding: 8px 16px 8px 18px; font-size: 17px; }
+  .passa { bottom: 16px; gap: 8px; }
+  .passa .botao { min-height: 48px; padding: 8px 16px 8px 18px; font-size: 17px; }
+  .passa .anterior { padding: 8px 16px; }
+  .anterior span { position: absolute; clip-path: inset(50%); } /* só a seta: o leitor de tela ainda diz "Voltar" */
+  .cinema { --faixa: 80px; }
   .relogio { display: flex; font-size: 15px; }
   .capa { height: 210vh; }
   .capa .ceu-parado { background: radial-gradient(150% 76% at 27% -4%, #ff8400 24%, #ff6500 49%, #f04b00 62%, #8f1600 91%, #620200 107%, #4a0000 122%); }
@@ -429,13 +448,15 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .figura-manha { left: -9vw; width: 152vw; }
   .contato-texto { margin: 0; padding: 88px 20px calc(77vw + 30px); align-self: start; } /* a cabeça da silhueta começa a 77vw do fim */
   .contato h2 { font-size: min(17.5vw, 118px); }
-  .escrita { font-size: min(11.5vw, 76px); }
-  .rodape { padding: 96px 20px 22px; }
+  .escrita { font-size: min(11.2vw, 76px); } /* o exemplo cabe na linha */
+  .rodape { padding: 88px 20px 22px; }
   .rodape-colunas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 20px; }
   .rodape-colunas nav { grid-row: span 2; }
   .rodape-colunas p { margin-bottom: 6px; }
   .rodape-colunas a { font-size: min(24px, 6vw); padding: max(5px, calc((44px - 1.4em) / 2)) 0; }
-  .rodape-linha { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-top: 56px; }
+  .sem-menu { display: block; }
+  .volta { margin-top: 8px; }
+  .rodape-linha { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-top: 32px; }
   .nome-grande { font-size: calc((100vw - 40px) / 2.3195); font-size: calc(100cqw / 2.3195); }
   .nome-grande > span { display: block; margin-left: -.04em; }
   .nome-grande > span + span { margin: .08em -.015em 0 0; text-align: right; }
@@ -450,7 +471,22 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .divine-texto > p:not(.antes, .agora, .ficha) { display: none; }
 }
 
-/* Janela baixa de notebook: cada cena inteira entre o topo e o botão "Continuar" */
+/* Janela baixa de notebook: cada cena inteira entre o topo e os botões "Voltar" e "Continuar" */
+@media (min-width: 901px) and (min-height: 501px) and (max-height: 760px) { /* o rodapé, dos links ao nome grande */
+  .rodape { padding-top: 92px; padding-bottom: 22px; }
+  .rodape-colunas p { margin-bottom: 6px; }
+  .rodape-colunas nav ul { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 44px; }
+  .rodape-colunas a { font-size: 24px; }
+  .volta { margin-top: 0; }
+  .rodape-linha { padding: 24px 0 10px; }
+  .nome-grande { padding-top: .1em; }
+}
+@media (min-width: 901px) and (min-height: 501px) and (max-height: 680px) { /* o contato, do título ao botão do WhatsApp */
+  .contato h2 { font-size: min(7.4vw, 12.6vh); }
+  .escrita { margin: 2.4vh 0 8px; font-size: max(38px, min(4.9vw, 8.4vh)); }
+  .apoio { margin-bottom: 8px; }
+  .recado { margin-bottom: 18px; padding: 9px 18px 10px; }
+}
 @media (min-width: 901px) and (min-height: 501px) and (max-height: 640px) {
   .passo p { max-width: none; } /* em uma linha só, a frase não encosta nas folhas */
   .servico h2 { font-size: min(9.4vw, 19vh); }
@@ -458,22 +494,33 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .p-leitura { margin-top: clamp(20px, (100vh - 504px) * .6, 32%); }
   .servico figure { width: min(100%, (100vh - 190px) * 1.6); justify-self: end; }
   .controles { display: grid; grid-template: auto auto / 1fr 1fr; grid-auto-flow: column; align-items: end; column-gap: 28px; }
+  .sobre h2 { font-size: min(6.8vw, 12.6vh); margin-bottom: .28em; }
+  .sobre-texto p { line-height: 1.45; }
+  .sobre-texto p + p { margin-top: 12px; }
 }
 
 /* Celular deitado: pouca altura, então duas colunas e tudo um pouco menor */
 @media (min-width: 560px) and (max-height: 500px) {
+  /* os botões ficam em pé na beirada, só com as setas, e o texto guarda o lugar deles */
+  .passa { right: 12px; bottom: 12px; flex-direction: column; gap: 8px; }
+  .passa .botao { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .passa .botao > span { position: absolute; clip-path: inset(50%); }
+  .servico, .lista a, .linha-projeto, .sobre-texto, .contato-texto { padding-right: 70px; }
+  .servico { column-gap: 32px; }
+  .passo:first-child { padding-left: 70px; padding-right: 70px; }
+  .cinema { --faixa: 56px; }
   .topo { height: 56px; font-size: 16px; }
   .topo nav { gap: 22px; }
   .frase { top: 58px; font-size: min(9.4vw, 17.5vh); font-size: min(9.4vw, 17.5svh); }
   .lado { bottom: 16px; }
   .chamada { font-size: 16px; line-height: 1.4; margin-bottom: 12px; }
-  .lado .acoes { gap: 16px; flex-wrap: nowrap; }
+  .lado .acoes { gap: 16px; flex-wrap: nowrap; padding-right: 46px; }
   .lado .botao { min-height: 46px; padding: 0 18px; font-size: 16px; white-space: nowrap; }
   .lado .elo { white-space: nowrap; }
   .nota { margin-top: 8px; font-size: 15px; }
   .local { bottom: 36px; font-size: 15px; }
   .passo { gap: 12px; }
-  .passo p { max-width: none; font-size: 16px; line-height: 1.4; }
+  .passo p { max-width: none; font-size: 16px; line-height: 1.4; text-wrap: balance; }
   .passo:nth-child(2) { padding-top: 66px; }
   .passo:nth-child(2) h2 { font-size: 15vh; }
   .divine-fixa { gap: 24px; padding: 56px 0 12px var(--margem); }
@@ -482,8 +529,17 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .divine-texto .agora { font-size: 21px; margin-bottom: 10px; }
   .divine-texto > p:not(.antes, .agora, .ficha) { display: none; }
   .divine-texto .ficha { margin-top: 0; font-size: 15px; }
+  .escrita { font-size: min(5vw, max(38px, 10vh)); }
 }
 @media (min-width: 560px) and (max-height: 400px) { .nota { display: none; } }
+@media (min-width: 560px) and (max-width: 760px) and (max-height: 500px) {
+  .lado .elo { display: none; } /* "Projetos" já está no menu, logo acima */
+  .resultado strong { font-size: min(58px, 8.4vw); }
+  .divine-fixa { grid-template-columns: minmax(0, 5.4fr) minmax(0, 6.6fr); }
+  .divine h3 { font-size: min(46px, 6vw); }
+  .rodape { --colunas: calc(40vw - var(--margem)) 32vw minmax(0, 1fr); }
+  .rodape-linha { font-size: 15px; }
+}
 
 /* A luz desligou no meio: a capa parada fica atrás e a papelada passa por cima */
 .sem-palco .papelada { height: auto; }
