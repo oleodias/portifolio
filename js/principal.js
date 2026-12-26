@@ -10,7 +10,7 @@ import { Esteira } from './esteira.js';
 import { Folha } from './folha.js';
 import { Gesto } from './gesto.js';
 import { Rodape } from './rodape.js';
-import { Fluxo, Lampada, Quadro, RaioX } from './servicos.js';
+import { Fluxo, Lampada, RaioX, Sistema } from './servicos.js';
 import { Exemplos, Tarefa } from './tarefa.js';
 import { entradas, marcaEntradas, riscos } from './texto.js';
 import { Topo } from './topo.js';
@@ -67,7 +67,7 @@ async function comeca() {
   const vale = new Vale();
   const contato = new Contato(ceu, tarefa);
   const linhaLuz = $('.linha-luz');
-  const partes = [new Fluxo(), new Quadro(), new RaioX(), new Conta(), new Titulo(), new Divine(), new Previa(), new Esteira(), new Exemplos(tarefa), new Rodape(), ...$$('.servicos, .projetos').map((s) => new Lampada(s))];
+  const partes = [new Fluxo(), new Sistema(), new RaioX(), new Conta(), new Titulo(), new Divine(), new Previa(), new Esteira(), new Exemplos(tarefa), new Rodape(), ...$$('.servicos, .projetos').map((s) => new Lampada(s))];
   partes.push(new Folha($('.conta'), $('.servicos'), '.servico > *'), new Folha($('.rodape'), $('.contato'), '.contato-texto > *', () => contato.peito));
   const espera = () => estado.espera;
   const aVista = [riscos('.servico .antes', espera), entradas(espera)];
@@ -175,7 +175,6 @@ async function comeca() {
 /** Sem movimento: a página inteira aparece parada, na ordem da leitura. */
 function semMovimento() {
   raiz.className = 'calmo';
-  new Quadro(true);
   new Conta(true);
   new Gesto(true);
 }

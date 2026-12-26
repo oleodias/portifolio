@@ -132,7 +132,7 @@
       <p>Faço os programas que a sua empresa já usa passarem a informação um para o outro, sem ninguém no meio copiando e colando. Uso n8n, Python e SQL.</p>
     </div>
     <div class="demo fluxo" role="img" aria-label="Exemplo: um pedido chega por e-mail, o robô lê os dados, lança no sistema e avisa o cliente pelo WhatsApp.">
-      <svg class="fios-fluxo" aria-hidden="true"><path class="trilho"></path><path class="corrente"></path></svg>
+      <svg class="fios" aria-hidden="true"><path class="trilho"></path><path class="corrente"></path></svg>
       <div class="peca p-email"><b>E-mail</b><span class="assunto">Pedido 1042</span><span>Bom dia! Preciso de 12 caixas, entrega na sexta. Obrigada, Marina.</span></div>
       <div class="peca p-leitura"><b>Leitura</b><dl><div><dt>Pedido</dt><dd>1042</dd></div><div><dt>Quantidade</dt><dd>12 caixas</dd></div><div><dt>Entrega</dt><dd>sexta</dd></div></dl></div>
       <div class="peca p-sistema"><b>Sistema</b><ul><li><span>1040</span><i>entregue</i></li><li><span>1041</span><i>separando</i></li><li class="nova"><span>1042</span><i>novo</i></li></ul></div>
@@ -144,11 +144,28 @@
   <article class="servico inverte">
     <div class="servico-texto">
       <h2>Sistemas internos</h2>
-      <p class="antes"><s class="risca">controle_final_v7_AGORA_VAI.xlsx</s></p>
-      <p class="agora">Uma tela só, com login e histórico.</p>
+      <p class="antes"><s class="risca">Mudar a planilha e avisar um por um.</s></p>
+      <p class="agora">Você marca e o sistema faz o resto.</p>
       <p>A planilha que todo mundo mexe vira um sistema simples: cada pessoa entra com a própria senha, vê o que precisa e fica registrado quem mudou o quê.</p>
     </div>
-    <div class="demo quadro" role="img" aria-label="Exemplo: as linhas de uma planilha bagunçada viram, uma a uma, os cartões de um sistema organizado."></div>
+    <div class="demo sistema" role="group" aria-label="Exemplo: uma pessoa marca o pedido e o sistema faz as outras quatro tarefas sozinho.">
+      <svg class="fios" aria-hidden="true"><path class="trilho"></path><path class="corrente"></path></svg>
+      <div class="peca p-pedido">
+        <p class="barra-sistema"><b>Pedidos</b><span>João <span>entrou às 8h02</span></span></p>
+        <div class="pedido"><p><b>Pedido 1042</b> Marina, 12 caixas</p><button class="marca" type="button" disabled><span>Já separei</span><span>Separado</span></button></div>
+      </div>
+      <div class="sozinho">
+        <b>O sistema faz sozinho:</b>
+        <ul>
+          <li class="etapa"><span>Tira 12 do estoque</span><i><span class="so-leitor">de </span><s>60</s><span class="so-leitor"> para</span> 48 caixas</i></li>
+          <li class="etapa"><span>Avisa o motorista</span><i>entrega sexta, 8h</i></li>
+          <li class="etapa"><span>Avisa a Marina</span><i class="balao">Seu pedido sai na sexta.</i></li>
+          <li class="etapa"><span>Anota quem fez</span><i>João, 9h14</i></li>
+        </ul>
+      </div>
+      <span class="pacote" aria-hidden="true"></span>
+      <span class="ponteiro" aria-hidden="true"><svg viewBox="0 0 20 24"><path d="M2 2l15.5 11.2-7.3 1.1L6.4 21z"></path></svg><b>João</b></span>
+    </div>
   </article>
 
   <article class="servico">

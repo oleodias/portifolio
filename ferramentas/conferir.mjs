@@ -12,6 +12,7 @@
  *                    ou que não se lê por cima das folhas, página que não obedece quando a pessoa muda de ideia no caminho
  *   filme            passagem curta, longa ou com tranco, algo que aparece na frente da página, cena que se apresenta antes de
  *                    chegar, link que passa correndo pelas cenas do meio
+ *   sistemas         exemplo em que não se vê o clique e o que o sistema faz depois dele, tarefa por tarefa
  *   silhueta         rosto que muda de formato quando a cabeça segue o mouse, contorno menos nítido no celular
  *   conta das horas  conta errada, pilhas de papel que não aparecem, cortadas, que pulam, que somem ou que empurram a página
  *   paisagem         imagem que não chega, cidade apagada, rio que não aparece, Cristo cortado, texto sem contraste
@@ -222,13 +223,14 @@ const leitura = (p, naTela = false) =>
     const curto = (e) => `"${e.textContent.trim().slice(0, 30)}"`;
     const saida = new Set();
     const caixas = [];
-    for (const e of document.querySelectorAll(':is(main, footer) :is(h1, h2, h3, p, li, label, figcaption, .botao, .elo)')) {
+    for (const e of document.querySelectorAll(':is(main, footer) :is(h1, h2, h3, p, li, label, figcaption, .botao, .elo, .marca)')) {
       if (e.closest('[aria-hidden="true"], .previa, .esteira') || getComputedStyle(e).clipPath === 'inset(50%)' || some(e)) continue;
       const regua = document.createRange();
       regua.selectNodeContents(e);
       const r = (e.querySelector('.palavra') ? e : regua).getBoundingClientRect(); // letras entrando já saem recortadas pela palavra
       if (r.width < 4 || r.height < 4 || (naTela && (r.bottom < topo || r.top > innerHeight))) continue;
-      caixas.push({ e, x0: r.left, x1: r.right, y0: r.top + 4, y1: r.bottom - 4 });
+      const lugar = e.matches('.marca') ? e.getBoundingClientRect() : r; // o botão do exemplo conta inteiro
+      caixas.push({ e, x0: lugar.left, x1: lugar.right, y0: lugar.top + 4, y1: lugar.bottom - 4 });
       if (e.matches('.botao')) {
         const q = e.getBoundingClientRect();
         if (Math.min(r.top - q.top, q.bottom - r.bottom) < 5) saida.add(`texto espremido no botão: ${curto(e)}`);
@@ -258,7 +260,7 @@ const leitura = (p, naTela = false) =>
       }
     });
     // nos cartões das demonstrações nada pode vazar para fora do cartão
-    for (const c of document.querySelectorAll('.peca, .fila:not(.velha) > *, .conta-dentro')) {
+    for (const c of document.querySelectorAll('.peca, .etapa, .conta-dentro')) {
       const q = c.getBoundingClientRect();
       if (some(c) || (naTela && (q.bottom < topo || q.top > innerHeight))) continue;
       for (const e of c.querySelectorAll('*')) {
@@ -843,11 +845,11 @@ async function cenas(tela, modo = '') {
       const [tapados, semRisco] = [[], []];
       const curto = (e) => e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30);
       const regua = document.createRange();
-      for (const e of document.querySelectorAll(':is(main, footer) :is(h1, h2, h3, p, label, figcaption, .botao, .elo, .peca, .fila), footer li')) {
-        if (e.closest('[aria-hidden="true"], .previa, .esteira') || (e.closest('.demo') && !e.matches('.peca, .fila, figcaption')) || getComputedStyle(e).clipPath === 'inset(50%)' || some(e)) continue;
+      for (const e of document.querySelectorAll(':is(main, footer) :is(h1, h2, h3, p, label, figcaption, .botao, .elo, .peca, .etapa), footer li')) {
+        if (e.closest('[aria-hidden="true"], .previa, .esteira') || (e.closest('.demo') && !e.matches('.peca, .etapa, figcaption')) || getComputedStyle(e).clipPath === 'inset(50%)' || some(e)) continue;
         regua.selectNodeContents(e);
         const caixa = e.getBoundingClientRect(); // na letra dos títulos, a linha é mais alta do que o desenho dela
-        const linhas = (e.matches('.peca, .fila, .botao') ? [caixa] : [...regua.getClientRects()]).filter((r) => r.width > 3).map((r) => ({ x0: r.left, x1: r.right, y0: Math.max(r.top, caixa.top), y1: Math.min(r.bottom, caixa.bottom) })).filter((r) => r.y1 - r.y0 > 3);
+        const linhas = (e.matches('.peca, .etapa, .botao') ? [caixa] : [...regua.getClientRects()]).filter((r) => r.width > 3).map((r) => ({ x0: r.left, x1: r.right, y0: Math.max(r.top, caixa.top), y1: Math.min(r.bottom, caixa.bottom) })).filter((r) => r.y1 - r.y0 > 3);
         if (!linhas.length) continue;
         const tapa = botoes.some(({ caixa: b }) => linhas.some((r) => r.x0 < b.right && r.x1 > b.left && r.y0 < b.bottom && r.y1 > b.top && Math.min(r.y1, innerHeight) - r.y0 > 8));
         if (tapa && !e.closest('.demo')) tapados.push(curto(e)); // um pedaço de demonstração pode passar atrás deles
@@ -906,8 +908,8 @@ async function cenas(tela, modo = '') {
   const cabe = deitado ? 30 : tela[0] > 900 ? 16 : pequena ? 26 : 20;
   if (passos > cabe) anota(`são ${passos} gestos para chegar ao fim (o combinado é até ${cabe})`, nome);
   const nunca = await p.evaluate(() =>
-    [...document.querySelectorAll('main :is(h1, h2, h3, p, label, figcaption, .botao, .elo, .peca, .fila), main img, .vale canvas, .pilhas canvas')]
-      .filter((e) => e.offsetHeight && !e.closest('[aria-hidden="true"], .previa, .esteira') && !(e.closest('.demo') && !e.matches('.peca, .fila, figcaption, img')) && getComputedStyle(e).clipPath !== 'inset(50%)' && !window.__vistos.has(e))
+    [...document.querySelectorAll('main :is(h1, h2, h3, p, label, figcaption, .botao, .elo, .peca, .etapa), main img, .vale canvas, .pilhas canvas')]
+      .filter((e) => e.offsetHeight && !e.closest('[aria-hidden="true"], .previa, .esteira') && !(e.closest('.demo') && !e.matches('.peca, .etapa, figcaption, img')) && getComputedStyle(e).clipPath !== 'inset(50%)' && !window.__vistos.has(e))
       .map((e) => e.getAttribute('src') ?? (e.textContent.trim().replace(/\s+/g, ' ').slice(0, 40) || e.tagName)),
   );
   for (const t of nunca) anota(`nunca aparece inteiro em uma parada: "${t}"`, nome);
@@ -1198,7 +1200,7 @@ async function demora(leu) {
   const classe = () => p.evaluate(() => document.documentElement.className);
   if ((await classe()) !== 'calmo') anota(`depois de 5 s sem os scripts a página devia estar parada e completa; está "${await classe()}"`, nome);
   if (leu) await p.evaluate(() => scrollTo({ top: 900, behavior: 'instant' }));
-  await p.waitForFunction(() => document.querySelector('.quadro .fila'), null, { timeout: 25000 });
+  await p.waitForFunction(() => !document.querySelector('.passa').hidden, null, { timeout: 25000 });
   await p.waitForTimeout(400);
   const depois = await classe();
   if (!depois.includes(leu ? 'calmo' : 'vivo')) anota(`quando os scripts chegam fica "${depois}"`, nome);
@@ -1217,6 +1219,106 @@ async function lento(tela) {
     return [...capa.letras.map((l) => l.el), ...capa.lado].filter((e) => getComputedStyle(e).display !== 'none' && +getComputedStyle(e).opacity < 0.95).length;
   });
   if (falta) anota(`quase 4 s depois de abrir, ${falta} partes da capa (letras do título, botão) ainda não apareceram`, nome);
+  await p.context().close();
+}
+
+/** Sistemas internos: alguém dá um clique e o sistema faz as tarefas, uma por vez. Tem de dar para ver a causa e o efeito. */
+async function sistema(tela) {
+  const nome = `sistema, ${tela[0]}px`;
+  const p = await abre(nome, tela);
+  await comeca(p);
+  // a parada em que o exemplo mais aparece
+  const chega = () =>
+    p.evaluate(() => {
+      const r = document.querySelector('.inverte .demo').getBoundingClientRect();
+      const [de, ate] = [r.top + scrollY, r.bottom + scrollY];
+      const vista = (y) => Math.min(ate, y + innerHeight) - Math.max(de, y + 60);
+      const { y } = __teste.gesto.paradas().reduce((a, b) => (vista(b.y) > vista(a.y) ? b : a));
+      scrollTo({ top: y, behavior: 'instant' });
+    });
+  const olha = async () => {
+    await assenta(p);
+    return p.evaluate(() => {
+      const demo = document.querySelector('.inverte .demo');
+      const ve = (e) => e && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.9;
+      const [antes, depois] = document.querySelectorAll('.inverte .demo button span');
+      return {
+        clicou: ve(depois) && !ve(antes),
+        feitas: [...demo.querySelectorAll('.etapa')].map((e) => ve(e.querySelector('i')) && ve(e)),
+        dedo: ve(demo.querySelector('.ponteiro')),
+        alto: document.documentElement.scrollHeight,
+      };
+    });
+  };
+  await anda(p, 0.1);
+  if ((await olha()).feitas.some(Boolean)) anota('o exemplo de Sistemas internos aparece pronto antes de a história começar', nome);
+  await chega();
+  await anda(p, 0.1);
+  const inicio = await olha();
+  if (!inicio.feitas.length) anota('o exemplo de Sistemas internos não mostra o sistema fazendo nenhuma tarefa', nome);
+  else {
+    if (inicio.clicou || inicio.feitas.some(Boolean)) anota('o exemplo de Sistemas internos já está pelo meio quando a cena chega', nome);
+    /** Anda no tempo e anota quando o clique e cada tarefa acontecem. */
+    const conta = async (segundos, ate = () => false) => {
+      const quando = { clique: null, tarefas: inicio.feitas.map(() => null), some: null, dedo: false };
+      for (let t = 0.1; t <= segundos; t += 0.1) {
+        await p.evaluate(() => { __teste.estado.semDesenho = true; __teste.passo(0.05, 2); });
+        const v = await olha();
+        if (v.alto !== inicio.alto) anota('o exemplo de Sistemas internos muda a altura da página', nome);
+        if (v.dedo) quando.dedo = true;
+        if (v.clicou) quando.clique ??= t;
+        v.feitas.forEach((f, i) => { if (f) quando.tarefas[i] ??= t; });
+        if (quando.tarefas.every(Boolean) && !v.feitas.every(Boolean)) { quando.some = t; break; }
+        if (ate(quando)) break;
+      }
+      await p.evaluate(() => (__teste.estado.semDesenho = false));
+      return quando;
+    };
+    const confere = ({ clique, tarefas }, quem) => {
+      if (clique === null) return anota(`${quem}, e o botão do exemplo não muda`, nome);
+      if (tarefas.some((t) => t === null)) return anota(`${quem}, e o sistema não termina as tarefas`, nome);
+      const ordem = [clique, ...tarefas];
+      if (ordem.some((t, i) => i && t - ordem[i - 1] < 0.55)) anota(`${quem}, e as tarefas se atropelam: ${ordem.map((t) => t.toFixed(1)).join(' ')}`, nome);
+      if (tarefas[tarefas.length - 1] - clique > 6) anota(`${quem}, e o sistema demora ${(tarefas[tarefas.length - 1] - clique).toFixed(1)} s para terminar`, nome);
+    };
+    const pronto = ({ tarefas }) => tarefas.every(Boolean);
+    const dele = await conta(16);
+    confere(dele, 'o João clica');
+    if (!dele.dedo) anota('não dá para ver quem clica no exemplo de Sistemas internos', nome);
+    if (dele.clique > 3) anota(`o exemplo de Sistemas internos fica parado por ${dele.clique.toFixed(1)} s`, nome);
+    if (dele.some === null) anota('o exemplo de Sistemas internos não recomeça: quem chegou depois não vê o clique', nome);
+    else if (dele.some - Math.max(...dele.tarefas) < 3.5) anota(`o resultado some em ${(dele.some - Math.max(...dele.tarefas)).toFixed(1)} s: não dá tempo de ler`, nome);
+    // quem clica é a pessoa: responde na hora, e o João não aparece
+    await anda(p, 0.3);
+    await p.click('.inverte .demo button', { timeout: 4000 }).catch(() => anota('o botão do exemplo não recebe o clique', nome));
+    await p.mouse.move(0, 0);
+    const meu = await conta(7, pronto);
+    confere(meu, 'a pessoa clica');
+    if (meu.clique > 0.3) anota(`a pessoa clica e o botão leva ${meu.clique.toFixed(1)} s para responder`, nome);
+    if (meu.dedo) anota('a pessoa clica no exemplo, e o João aparece clicando também', nome);
+    for (const s of await leitura(p, true)) anota(s, nome);
+    await foto(p, `sistema-${tela[0]}`);
+    // pelo teclado
+    await p.focus('.inverte .demo button');
+    await p.keyboard.press('Enter');
+    const tecla = await conta(0.4);
+    if (tecla.clique === null || tecla.tarefas.some(Boolean)) anota('Enter no botão do exemplo não recomeça as tarefas', nome);
+    // saiu e voltou: a história começa do começo
+    await vai(p, '#inicio');
+    await anda(p, 0.3);
+    await chega();
+    await anda(p, 0.1);
+    const volta = await olha();
+    if (volta.clicou || volta.feitas.some(Boolean)) anota('quem sai e volta encontra o exemplo de Sistemas internos pelo meio', nome);
+    // só o pedido apareceu na borda de baixo: o botão já responde (em uma coluna, ali fica o "Continuar")
+    if (tela[0] > 900) {
+      await p.evaluate(() => scrollBy({ top: document.querySelector('.inverte .demo button').getBoundingClientRect().bottom + 6 - innerHeight, behavior: 'instant' }));
+      await anda(p, 0.3);
+      const onde = await p.locator('.inverte .demo button').boundingBox();
+      await p.mouse.click(onde.x + onde.width / 2, onde.y + onde.height / 2); // clicar pelo seletor rolaria a página antes
+      if ((await conta(2, ({ tarefas }) => tarefas[0])).tarefas[0] === null) anota('com a cena pela metade, o botão do exemplo recebe o clique e nada acontece', nome);
+    }
+  }
   await p.context().close();
 }
 
@@ -1503,6 +1605,12 @@ async function parada(nome, tela, opcoes, prepara, espera = 700) {
   for (const t of some) anota(`título escondido: "${t}"`, nome);
   // os botões que passam a página e o campo do contato só aparecem onde eles funcionam
   const { campo, botao, ligou } = await p.evaluate(() => ({ campo: document.querySelector('#tarefa').offsetHeight > 0, botao: document.querySelector('.continua').offsetHeight > 0, ligou: document.querySelector('.rodape [data-zap]').search !== '' }));
+  const exemplo = await p.evaluate(() => {
+    const [demo, b] = ['', ' button'].map((q) => document.querySelector(`.inverte .demo${q}`));
+    return { tarefas: demo.querySelectorAll('.etapa').length, feitas: [...demo.querySelectorAll('.etapa i')].filter((e) => +getComputedStyle(e).opacity === 1).length, engana: !b?.disabled };
+  });
+  if (!exemplo.tarefas || exemplo.feitas < exemplo.tarefas) anota(`com a página parada, o exemplo de Sistemas internos mostra ${exemplo.feitas} de ${exemplo.tarefas} tarefas feitas`, nome);
+  if (exemplo.engana) anota('com a página parada, o botão do exemplo de Sistemas internos não faz nada e parece que faz', nome);
   if (botao !== ligou) anota(ligou ? 'o botão Continuar sumiu' : 'o botão Continuar aparece, mas não funciona', nome);
   if (botao) {
     const chega = (certo) => p.waitForFunction(certo, null, { timeout: 4000 }).catch(() => null);
@@ -1562,6 +1670,7 @@ if (lido) {
     ...[[390, 844], [534, 858], [844, 390], [1366, 625], [1440, 900]].map((t) => [`filme ${t[0]}px`, () => filme(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`link direto ${t[0]}px`, () => linkDireto(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`aparelho lento ${t[0]}px`, () => lento(t)]),
+    ...[[320, 568], [390, 844], [534, 858], [568, 320], [667, 340], [844, 390], [1024, 768], [1366, 625], [1440, 900]].map((t) => [`sistema ${t[0]}px`, () => sistema(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`conta ${t[0]}px`, () => conta(t, lido.numero)]),
     ...[[320, 568], [390, 844], [534, 858], [844, 390], [1280, 720], [1440, 900]].map((t) => [`pilhas ${t[0]}px`, () => pilhas(t)]),
     ...[[320, 568], [360, 640], [390, 844], [430, 932], [568, 320], [640, 360], [844, 390], [1440, 900]].map((t) => [`recado ${t[0]}px`, () => recado(t, lido.numero)]),

@@ -27,7 +27,7 @@ Os links do menu são uma **fusão**: uma cena some enquanto a outra aparece. No
 |---|---|
 | **Capa** | A silhueta vira a cabeça para onde o mouse vai. A luz passa por trás dela e das letras. |
 | **Papelada** | A câmera entra na cabeça. A pilha de papéis voa, se organiza e vira uma esteira. |
-| **Serviços** | Três demonstrações que funcionam: um pedido que anda sozinho, uma planilha que vira sistema e um site visto por dentro. |
+| **Serviços** | Três demonstrações que funcionam: um pedido que chega e se registra sozinho, um sistema em que a pessoa dá um clique e ele faz as outras tarefas, e um site visto por dentro. |
 | **A conta** | Dois controles mostram quantas horas por mês a tarefa repetida consome. |
 | **Projetos** | Divine Chocolates, Site da Ciamed e News Explorer. |
 | **Sobre** | Encantado antes do amanhecer, com o relevo, o rio Taquari e as ruas de verdade. A neblina e os carros andam, e o céu clareia para o lado do mouse. |

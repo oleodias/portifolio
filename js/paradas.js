@@ -34,7 +34,7 @@ export const bordaDe = (e) => {
 
 /** Até onde o que se lê vai, à direita. O que se mexe ou se escreve sozinho vale pelo lugar que guarda: se não, a parada mudaria junto. */
 const ladoDe = (e) => {
-  const caixas = e.matches('.peca, .fila, .escrita') ? [e] : $$('.palavra', e);
+  const caixas = e.matches('.peca, .sistema, .etapa, .escrita') ? [e] : $$('.palavra', e);
   if (caixas.length) return Math.max(...caixas.map(bordaDe));
   const texto = document.createRange();
   texto.selectNodeContents(e);
