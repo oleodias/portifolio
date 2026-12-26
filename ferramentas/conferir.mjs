@@ -35,7 +35,7 @@ const fotos = process.argv.find((a) => a.startsWith('--fotos='))?.slice(8);
 if (fotos) mkdirSync(fotos, { recursive: true });
 const so = process.argv.find((a) => a.startsWith('--so='))?.slice(5) ?? '';
 
-const TELAS = [[320, 568], [360, 640], [390, 844], [820, 1180], [568, 320], [667, 340], [844, 390], [1024, 768], [1280, 720], [1440, 900]]; // celular, tablet, celular deitado, notebook e computador
+const TELAS = [[320, 568], [360, 640], [390, 844], [820, 1180], [568, 320], [667, 340], [740, 230], [800, 280], [844, 390], [915, 332], [1024, 768], [1280, 720], [1440, 900]]; // celular, tablet, celular deitado, com e sem a barra do navegador, notebook e computador
 const PARTES = ['.capa', '.papelada', '.servicos', '.conta', '.projetos', '.sobre', '.contato', '.rodape'];
 
 const problemas = new Map();
@@ -902,7 +902,7 @@ async function cenas(tela, modo = '') {
       }
     }
     if (v.noFim) break;
-    if (!v.certos && tela[0] > 900) anota('o último clique para com o rodapé cortado: o nome grande não aparece inteiro', nome);
+    if (!v.certos && tela[0] > 900 && !deitado) anota('o último clique para com o rodapé cortado: o nome grande não aparece inteiro', nome);
     const gesto = !v.certos ? 'a tecla Page Down' : soBotoes ? 'o botão Continuar' : quais[i % quais.length]; // no celular baixo, o rodapé tem duas paradas
     await gestos[gesto]().catch(() => {});
     const depois = await parou();
@@ -912,11 +912,12 @@ async function cenas(tela, modo = '') {
     }
   }
   const passos = paradas.length - 1;
-  const cabe = deitado ? 30 : tela[0] > 900 ? 16 : pequena ? 26 : 20;
+  const cabe = deitado ? (tela[1] < 260 ? 44 : tela[1] < 340 ? 36 : 30) : tela[0] > 900 ? 16 : pequena ? 26 : 20; // com a barra do navegador à vista, cada cena mostra menos
   if (passos > cabe) anota(`são ${passos} gestos para chegar ao fim (o combinado é até ${cabe})`, nome);
   const nunca = await p.evaluate(() =>
     [...document.querySelectorAll('main :is(h1, h2, h3, p, label, figcaption, .botao, .elo, .peca, .etapa), main img, .vale canvas, .pilhas canvas')]
       .filter((e) => e.offsetHeight && !e.closest('[aria-hidden="true"], .previa, .esteira') && !(e.closest('.demo') && !e.matches('.peca, .etapa, figcaption, img')) && getComputedStyle(e).clipPath !== 'inset(50%)' && !window.__vistos.has(e))
+      .filter((e) => !e.matches('p') || e.offsetHeight < innerHeight - document.querySelector('.topo').offsetHeight) // parágrafo mais alto do que a tela é lido em duas vezes
       .map((e) => e.getAttribute('src') ?? (e.textContent.trim().replace(/\s+/g, ' ').slice(0, 40) || e.tagName)),
   );
   for (const t of nunca) anota(`nunca aparece inteiro em uma parada: "${t}"`, nome);
@@ -2036,10 +2037,10 @@ if (lido) {
     ...[[390, 844], [534, 858], [844, 390], [1366, 625], [1440, 900]].map((t) => [`filme ${t[0]}px`, () => filme(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`link direto ${t[0]}px`, () => linkDireto(t)]),
     ...[[390, 844], [1440, 900]].map((t) => [`aparelho lento ${t[0]}px`, () => lento(t)]),
-    ...[[320, 568], [390, 844], [534, 858], [568, 320], [667, 340], [844, 390], [1024, 768], [1366, 625], [1440, 900]].map((t) => [`sistema ${t[0]}px`, () => sistema(t)]),
+    ...[[320, 568], [390, 844], [534, 858], [568, 320], [667, 340], [844, 390], [915, 332], [1024, 768], [1366, 625], [1440, 900]].map((t) => [`sistema ${t[0]}px`, () => sistema(t)]),
     ...[[320, 568], [390, 844], [844, 390], [820, 1180]].map((t) => [`celular na mão ${t[0]}px`, () => balanco(t)]),
-    ...[[320, 568], [360, 640], [375, 553], [390, 664], [667, 331], [844, 340], [820, 1180], [1440, 900]].map((t) => [`contraste ${t[0]}px`, () => luzes(t)]),
-    ...[[320, 568], [375, 553], [390, 664], [667, 331], [844, 340], [1440, 900]].map((t) => [`contraste parado ${t[0]}px`, () => luzes(t, true)]),
+    ...[[320, 568], [360, 640], [375, 553], [390, 664], [568, 320], [640, 280], [667, 331], [740, 230], [800, 280], [844, 340], [820, 1180], [1440, 900]].map((t) => [`contraste ${t[0]}px`, () => luzes(t)]),
+    ...[[320, 568], [375, 553], [390, 664], [568, 320], [667, 331], [800, 280], [844, 340], [1440, 900]].map((t) => [`contraste parado ${t[0]}px`, () => luzes(t, true)]),
     ...[[320, 568], [360, 640], [390, 844], [430, 932], [568, 320], [667, 375], [844, 390], [820, 1180]].map((t) => [`licença sim ${t[0]}px`, () => licenca(t, 'granted')]),
     ...['denied', 'prompt'].map((r) => [`licença ${r === 'denied' ? 'não' : 'sem escolha'} 390px`, () => licenca([390, 844], r)]),
     ['sensor no computador', () => semSensor('sensor no computador', [1440, 900], {})],
@@ -2053,7 +2054,7 @@ if (lido) {
     ...[[390, 844], [844, 390], [1024, 768], [1280, 720], [1440, 900]].map((t) => [`paisagem parada ${t[0]}px`, () => paisagem(t, true)]),
     ...[[320, 568], [390, 844], [534, 858], [844, 390], [1440, 900]].map((t) => [`rolagem ${t[0]}px`, () => rolagem(t)]),
     ...[[[390, 844], 3], [[844, 390], 3], [[1440, 900], 1]].map(([t, pontos]) => [`contorno ${t[0]}px`, () => contorno(t, pontos)]),
-    ...[[320, 568], [360, 640], [390, 844], [534, 858], [820, 1180], [844, 390], [1024, 768], [1280, 552], [1366, 625], [1440, 900], [1536, 730], [1920, 1080]].map((t) => [`cenas ${t[0]}px`, () => cenas(t)]),
+    ...[[320, 568], [360, 640], [390, 844], [534, 858], [820, 1180], [740, 230], [800, 280], [844, 390], [915, 332], [1024, 768], [1280, 552], [1366, 625], [1440, 900], [1536, 730], [1920, 1080]].map((t) => [`cenas ${t[0]}px`, () => cenas(t)]),
     ...[[390, 844], [1440, 900]].flatMap((t) => ['sem movimento', 'sem palco'].map((modo) => [`cenas ${modo} ${t[0]}px`, () => cenas(t, modo)])),
     ...[[390, 844], [1440, 900]].flatMap((t) => [
       [`sem movimento ${t[0]}px`, () => parada(`sem movimento, ${t[0]}px`, t, { reducedMotion: 'reduce' })],

@@ -116,7 +116,8 @@ html:not(.vivo) .relogio { visibility: hidden; }
 /* Capa */
 .capa { height: 235vh; }
 .capa-fixa { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
-.ceu-parado { position: absolute; inset: 0; background: radial-gradient(122% 100% at 27% -6%, #ff8400 24%, #ff6500 49%, #f04b00 62%, #8f1600 91%, #620200 107%, #4a0000 122%); }
+.ceu-parado { position: absolute; inset: 0; background: radial-gradient(var(--claro) at var(--sol), #ff8400 24%, #ff6500 49%, #f04b00 62%, #8f1600 91%, #620200 107%, #4a0000 122%); }
+.capa { --claro: 122% 100%; --sol: 27% -6%; } /* o tamanho e o lugar da luz */
 .figura { position: absolute; left: 0; bottom: 0; width: min(106vw, 177.7vh); height: auto; overflow: visible; }
 .vivo .ceu-parado, .vivo .figura { visibility: hidden; }
 .espera .capa-fixa > *, .espera .topo { visibility: hidden; }
@@ -407,7 +408,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .topo { grid-template-columns: 1fr auto; }
   .relogio { display: none; }
 }
-@media (max-width: 900px) { /* as demonstrações dos serviços pedem largura: uma coluna também com o celular deitado */
+@media (max-width: 900px), (max-height: 500px) { /* as demonstrações dos serviços pedem largura: uma coluna também com o celular deitado */
   .servico, .inverte { grid-template-columns: minmax(0, 1fr); gap: 34px; min-height: 0; padding: 9vh var(--margem); align-content: center; }
   .inverte .servico-texto { order: 0; }
   .servico h2 { font-size: min(23vw, 150px, 30vh); }
@@ -429,8 +430,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .passa .anterior { padding: 8px 16px; }
   .anterior span { position: absolute; clip-path: inset(50%); } /* só a seta: o leitor de tela ainda diz "Voltar" */
   .relogio { display: flex; font-size: 15px; }
-  .capa { height: 210vh; }
-  .capa .ceu-parado { background: radial-gradient(150% clamp(39svh, 127svh - 480px, 76svh) at 27% -4%, #ff8400 24%, #ff6500 49%, #f04b00 62%, #8f1600 91%, #620200 107%, #4a0000 122%); } /* em tela baixa o claro acaba antes, para o texto não sumir nele, como em js/capa.js */
+  .capa { height: 210vh; --claro: 150% 76%; --sol: 27% -4%; }
   .capa .figura { left: -6vw; bottom: auto; top: 52px; width: min(184vw, max(120vw, calc((100svh - 452px) * 2.71))); }
   .capa-textos { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 18px; }
   .frase, .lado, .local { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
@@ -536,7 +536,6 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .passo:first-child { padding-left: 70px; padding-right: 70px; }
   .topo { height: 56px; font-size: 16px; }
   .topo nav { gap: 22px; }
-  .capa .ceu-parado { background: radial-gradient(122% min(100svh, 147svh - 200px) at 27% -6%, #ff8400 24%, #ff6500 49%, #f04b00 62%, #8f1600 91%, #620200 107%, #4a0000 122%); }
   .frase { top: 58px; font-size: min(9.4vw, 17.5vh); font-size: min(9.4vw, 17.5svh); }
   .lado { bottom: 16px; }
   .chamada { font-size: 16px; line-height: 1.4; margin-bottom: 12px; }
@@ -549,7 +548,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .passo p { max-width: none; font-size: 16px; line-height: 1.4; text-wrap: balance; }
   .passo:nth-child(2) { padding-top: 66px; }
   .passo:nth-child(2) h2 { font-size: 15vh; }
-  .divine-fixa { gap: 24px; padding: 56px 0 12px var(--margem); }
+  .divine-fixa { grid-template-rows: minmax(0, 1fr); gap: 24px; padding: 56px 0 12px var(--margem); } /* a tela do editor passa da borda de baixo, mas não leva o texto junto */
   .divine h3 { font-size: 46px; margin-bottom: .2em; }
   .divine-texto .antes { font-size: 16px; margin-bottom: 8px; }
   .divine-texto .agora { font-size: 21px; margin-bottom: 10px; }
@@ -558,11 +557,44 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
   .escrita { font-size: min(5vw, max(38px, 10vh)); }
 }
 @media (min-width: 560px) and (max-height: 400px) { .nota { display: none; } }
+@media (min-width: 560px) and (max-height: 325px) { /* com a barra do navegador à vista sobra pouca altura: o título da capa encolhe até a frase caber embaixo dele */
+  .capa .figura { width: min(106vw, calc(177.7svh - 43px)); } /* o cabelo não encosta no nome, no alto */
+  .frase, .lado { left: max(44vw, calc(74.6svh + 27px)); } /* o texto não entra na sombra do rosto */
+  .frase { font-size: min(9.4vw, 17.5svh, calc((100svh - 199px) / 2.12)); }
+  .chamada { font-size: 15px; margin-bottom: 10px; }
+  .passo { gap: 8px; padding-top: 58px; padding-bottom: 8px; }
+  .passo h2 { font-size: min(60px, 19svh); }
+  .passo-fim { padding-bottom: calc(50svh + 14px); }
+  .legenda { top: 64px; } /* acima dos botões que passam a página */
+  .divine h3 { font-size: min(46px, 14svh); }
+  .divine-texto .antes { font-size: 15px; line-height: 1.35; margin-bottom: 6px; }
+  .divine-texto .agora { font-size: 19px; margin-bottom: 6px; }
+  .divine-texto .ficha { font-size: 14px; line-height: 1.35; }
+}
+@media (min-width: 740px) and (max-height: 325px) { .frase { font-size: min(9.4vw, 17.5svh, calc((100svh - 180px) / 2.12)); } } /* a frase cabe em duas linhas */
+@media (min-width: 560px) and (max-height: 259px) {
+  .chamada, .divine-texto .ficha span { display: none; }
+  .frase { font-size: min(9.4vw, 17.5svh, calc((100svh - 130px) / 2.12)); }
+  .passo h2 { max-width: none; font-size: min(19svh, 7vw); } /* em uma linha só */
+  .passo p { font-size: 15px; line-height: 1.35; }
+  .fluxo .peca { padding: 10px 16px 12px; }
+  .p-sistema li { padding-top: 5px; padding-bottom: 5px; }
+  .p-pedido .barra-sistema { padding-top: 5px; padding-bottom: 5px; }
+  .p-pedido .pedido { padding-top: 7px; padding-bottom: 9px; }
+}
+/* A luz da capa parada: em tela baixa o claro acaba antes, para o texto claro não sumir nele. Segue as contas de js/capa.js */
+@supports (height: 1svh) {
+  @media (max-width: 559px), (max-width: 900px) and (min-height: 501px) { .capa { --claro: 150% clamp(39svh, 127svh - 480px, 76svh); } }
+  @media (min-width: 560px) and (max-height: 500px) { .capa { --claro: 135% min(100svh, 145svh - 193px); } }
+  @media (min-width: 560px) and (max-height: 325px) { .capa { --claro: 145% calc(145svh - 185px); } }
+  @media (min-width: 740px) and (max-height: 325px) { .capa { --claro: 145% calc(145svh - 156px); } }
+  @media (min-width: 560px) and (max-height: 259px) { .capa { --claro: 122% 100%; } }
+}
 @media (min-width: 560px) and (max-width: 760px) and (max-height: 500px) {
   .lado .elo { display: none; } /* "Projetos" já está no menu, logo acima */
   .resultado strong { font-size: min(58px, 8.4vw); }
   .divine-fixa { grid-template-columns: minmax(0, 5.4fr) minmax(0, 6.6fr); }
-  .divine h3 { font-size: min(46px, 6vw); }
+  .divine h3 { font-size: min(46px, 6vw, 14svh); }
   .sistema { grid-template-columns: 186px minmax(0, 1fr); gap: 30px; font-size: 15px; }
   .barra-sistema { padding: 8px 14px; }
   .barra-sistema span span { display: none; } /* só o nome de quem entrou */

@@ -220,6 +220,9 @@ export class Papeis {
     const [de, ate] = [Math.min(...linhas.map((r) => r.top)) - cima, Math.max(...linhas.map((r) => r.bottom)) - cima];
     this.meio = [0.5, 1 - (de + ate) / 2 / this.h];
     this.meia = [Math.max(...linhas.map((r) => r.width)) / 2 / this.w, (ate - de) / 2 / this.h];
+    // com o celular deitado sobra pouca altura, e a segunda frase cairia em cima da esteira acesa. Aqui, onde a frase acaba, em px
+    const [, segundo] = this.passos;
+    this.acaba = this.h <= 500 ? segundo.lastElementChild.getBoundingClientRect().bottom - segundo.getBoundingClientRect().top : 0;
   }
 
   /** Enquanto true, há algo desta cena na tela. */
@@ -264,10 +267,11 @@ export class Papeis {
     const [mx, my] = [this.mx + pende * 0.8, this.my - desce * 0.8];
     const olho = [-pende * JANELA * solta, desce * JANELA * 0.6 * solta, 6];
 
-    // câmera: olha reto na tempestade; na ordem o horizonte desce um pouco
+    // câmera: olha reto na tempestade; na ordem o horizonte sobe um pouco, mas não passa da frase
     const aspecto = w / h;
     const fov = 0.873 * (aspecto < 0.8 ? 1.16 : 1);
-    const inclina = 0.061 * suave(faixa(p, 0.33, 0.56)) * solta;
+    const frase = Math.atan((1 - (2 * this.acaba) / h) * Math.tan(fov / 2)); // o ângulo em que a frase acaba
+    const inclina = Math.min(0.061, frase) * suave(faixa(p, 0.33, 0.56)) * solta;
     const mira = [-mx * 0.05 * solta, -my * mistura(0.035, 0.014, suave(ordem)) * solta + inclina];
     const camera = perspectiva(fov, aspecto, 0.1, 80);
     const vista = visao(olho, mira[0], mira[1]);

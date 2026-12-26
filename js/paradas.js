@@ -62,13 +62,14 @@ export function paradas(cima, botao) {
   const pecas = (e, canto) => {
     const alto = e.offsetHeight;
     if (alto < 4) return [];
-    if (!e.matches(INTEIRO) && (e.matches('figure') || alto > canto.top - FOLGA - teto)) {
-      return filhos(e).flatMap((f) => (getComputedStyle(f).position === 'absolute' ? [] : pecas(f, canto)));
-    }
     const figura = e.matches(FIGURA);
     // até onde ela desce na janela: a figura vai até a borda; o texto fica em cima do botão ou, se couber, ao lado
     const chao = figura ? h : canto.top - FOLGA;
     const lado = !figura && ladoDe(e) < canto.left - FOLGA ? canto.bottom : chao;
+    const cabe = (e.matches('.peca') ? lado : canto.top - FOLGA) - teto; // a peça de uma demonstração pode ir até embaixo, ao lado dos botões
+    if (!e.matches(INTEIRO) && (e.matches('figure') || alto > cabe)) {
+      return filhos(e).flatMap((f) => (getComputedStyle(f).position === 'absolute' ? [] : pecas(f, canto)));
+    }
     const atras = canto !== semBotao && lado === chao && !e.closest('.demo');
     const y0 = topoDe(e);
     return [{ y0, y1: y0 + alto, figura, chao, lado, peso: !atras ? 0.3 : $('.botao', e) ? 2 : 0.8 }]; // um botão atrás do outro parece defeito
@@ -160,7 +161,7 @@ export function paradas(cima, botao) {
     if (parte.dela) divide(parte).forEach((y) => para(y));
     else para(parte.y, parte);
   }
-  if (fim - lista.at(-1).y < 24) lista.pop(); // já era quase o fim da página
+  while (lista.length > 1 && fim - lista.at(-1).y < 40) lista.pop(); // já era quase o fim da página: por tão pouco, o clique pareceria falhar
   para(fim);
   return lista;
 }

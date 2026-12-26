@@ -61,13 +61,16 @@ export class Capa {
     const q = this.frase.getBoundingClientRect();
     // O texto claro precisa do vermelho escuro atrás: no celular em pé é o título; deitado, a frase de baixo. Em tela baixa ele fica
     // perto da luz: o claro do céu acaba antes (raio), e a luz sobe, diminui e clareia menos (folga, de 0, encostado, a 1, longe).
+    // Deitado, o título é preto e precisa do claro até a ponta: quanto mais cedo o claro acaba, mais largo ele fica.
     const claro = (this.celular ? q.top - base.top : $('.lado').offsetTop) / this.h;
     if (this.celular) {
       this.folga = faixa(claro - this.casa[1], 0.12, 0.4);
       this.raio = [1.5, 0.37 + 0.39 * this.folga];
     } else {
-      this.folga = this.h <= 500 ? 0.35 : 1;
-      this.raio = [1.22, this.h <= 500 ? prende((claro + 0.06) / 0.705) : 1];
+      const deitado = this.h <= 500;
+      const alto = deitado ? prende((claro + 0.06) / 0.73) : 1;
+      this.folga = deitado ? 0.35 : 1;
+      this.raio = [1.22 + 1.8 * (1 - alto), alto];
     }
     this.casa[1] -= 0.12 * (1 - this.folga);
     const m = 0.5;
