@@ -34,12 +34,12 @@ if (process.argv.includes('--vale')) {
   const { navegador, endereco, fecha } = await abreSite();
   const p = await navegador.newPage({ viewport: { width: largura, height: altura }, deviceScaleFactor: 2 });
   await p.goto(endereco + PASTA, { waitUntil: 'load' });
-  await p.addStyleTag({ content: '.topo, .sobre-texto { opacity: 0 !important; }' });
+  await p.addStyleTag({ content: '.topo, .continua, .sobre-texto { opacity: 0 !important; }' });
   await p.waitForFunction(() => window.__teste, null, { timeout: 25000 });
   await p.evaluate((altura) => {
     __teste.estado.parado = true;
     __teste.capa.inicio = -20;
-    scrollTo({ top: __teste.vale.base - altura, behavior: 'instant' });
+    scrollTo({ top: __teste.vale.topo + __teste.vale.base - altura, behavior: 'instant' });
   }, altura);
   await p.waitForFunction(() => __teste.vale.pronto);
   await p.evaluate(() => {
@@ -113,7 +113,7 @@ const capa = await navegador.newPage({ viewport: { width: LARGO, height: ALTO },
 await capa.goto(endereco + PASTA, { waitUntil: 'load' });
 await capa.addStyleTag({
   content: `
-    .topo nav, .relogio, .acoes, .convite, .local, .nota { display: none !important; }
+    .topo nav, .relogio, .continua, .acoes, .local, .nota { display: none !important; }
     .topo { height: 96px !important; font-size: 27px !important; }
     .nome { margin-left: calc(51.9vw - var(--margem)); white-space: nowrap; }
     .frase { top: 19.5vh !important; }

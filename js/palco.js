@@ -1,10 +1,13 @@
-// O palco: a tela das cenas de luz, com quantos pontos ela tem e onde cada cena desenha.
+// O palco: a tela da capa, da papelada e do contato, com quantos pontos ela tem e onde ela fica.
+//
+// O navegador rola a página na hora, e a cena só é desenhada de novo um instante depois. Por isso, cena que acompanha
+// a página mora dentro dela: a paisagem do Sobre tem uma tela própria (js/vale.js), e esta se muda para o contato (mora).
 //
 // São duas medidas, em pontos por pixel da página:
 //   dpr      a tela. Acompanha o aparelho, porque é nela que sai o contorno da silhueta.
-//   nitidez  as cenas pesadas (papelada e vale) e o céu. É a que baixa quando o aparelho não acompanha.
+//   nitidez  as cenas pesadas (a papelada e a paisagem) e o céu. É a que baixa quando o aparelho não acompanha.
 // Cena com menos pontos que a tela é desenhada em uma folha à parte e ampliada.
-import { COPIA, Folha, TELA, ligaTextura, programa } from './gl.js';
+import { COPIA, Folha, TELA, ligaTextura, programa, recorta } from './gl.js';
 import { Ritmo } from './ritmo.js';
 
 export function iniciaPalco(tela, estado) {
@@ -13,47 +16,54 @@ export function iniciaPalco(tela, estado) {
   const doAparelho = devicePixelRatio || 1;
   const inteira = Math.min(doAparelho, 2);
   let nitidez = inteira;
+  let pintada = null; // a cena que está na tela
   const folha = new Folha(gl, { estencil: true, amostras: 4 });
   const copia = programa(gl, TELA, COPIA);
   const vazio = gl.createVertexArray();
 
   const ajusta = () => {
-    estado.h = tela.clientHeight || innerHeight; // no celular muda quando a barra do navegador some
     const w = Math.max(tela.clientWidth, 1);
+    const alto = tela.clientHeight || innerHeight;
+    estado.h = tela.style.height ? innerHeight : alto; // a janela: no celular muda quando a barra do navegador some
     // o celular tem 3 pontos por pixel; em tela grande com tantos pontos o contorno já é nítido com 2, e pesa menos
-    const cabe = Math.min(3400 / w, Math.max(2, Math.sqrt(4e6 / (w * estado.h))));
+    const cabe = Math.min(3400 / w, 4096 / alto, Math.max(2, Math.sqrt(4e6 / (w * estado.h))));
     estado.dpr = Math.min(doAparelho, estado.leve ? 2 : 3, cabe);
     estado.nitidez = Math.min(nitidez, estado.dpr);
     const largura = Math.max(2, Math.round(w * estado.dpr));
-    const altura = Math.max(2, Math.round(estado.h * estado.dpr));
+    const altura = Math.max(2, Math.round(alto * estado.dpr));
     if (tela.width === largura && tela.height === altura) return;
     tela.width = largura;
     tela.height = altura;
-  };
-
-  /** Limita o desenho a uma faixa, de y0 a y1 (em px da página). */
-  const recorta = (w, h, y0, y1) => {
-    const e = h / estado.h;
-    gl.viewport(0, 0, w, h);
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, Math.round(h - y1 * e), w, Math.max(0, Math.round((y1 - y0) * e)));
+    pintada = null;
   };
 
   /**
-   * Desenha um quadro da cena entre y0 e y1, para duas cenas poderem dividir a tela.
-   * Ela recebe saida(), que prepara o lugar do desenho e devolve o tamanho dele, em pontos.
+   * Prende a tela na janela ou, com uma parte, põe a tela para morar nela: parada na janela até a parte acabar, quando sobe junto,
+   * ou, se for inteira, do tamanho da parte e andando com ela o tempo todo.
    */
-  const mostra = (cena, { y0 = 0, y1 = estado.h, pesada = false } = {}) => {
+  const mora = (parte, inteira) => {
+    const altura = parte && inteira ? `${parte.offsetHeight}px` : '';
+    if (tela.classList.contains('na-pagina') === !!parte && tela.style.height === altura) return;
+    tela.classList.toggle('na-pagina', !!parte);
+    tela.style.height = altura;
+    ajusta();
+  };
+
+  /** Desenha um quadro da cena. Ela recebe saida(), que prepara o lugar do desenho e devolve o tamanho dele, em pontos. */
+  const mostra = (cena, pesada = false) => {
     const menor = pesada && estado.nitidez < estado.dpr;
+    const { top, height } = tela.getBoundingClientRect();
+    const aVista = (w, h) => recorta(gl, w, h, height, top, estado, cena.desde);
     let desenhou = false;
     cena.quadro(estado, () => {
       desenhou = true;
+      pintada = cena;
       if (menor) {
-        folha.tamanho(tela.clientWidth * estado.nitidez, estado.h * estado.nitidez);
+        folha.tamanho(tela.clientWidth * estado.nitidez, height * estado.nitidez);
         folha.usa();
       } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       const [w, h] = menor ? [folha.w, folha.h] : [tela.width, tela.height];
-      recorta(w, h, y0, y1);
+      aVista(w, h);
       gl.clearColor(0.02, 0.02, 0.02, 1);
       gl.clearStencil(0);
       gl.stencilMask(0xff);
@@ -64,7 +74,7 @@ export function iniciaPalco(tela, estado) {
       gl.disable(gl.SCISSOR_TEST);
       folha.acaba();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      recorta(tela.width, tela.height, y0, y1);
+      aVista(tela.width, tela.height);
       gl.disable(gl.BLEND);
       gl.useProgram(copia.p);
       ligaTextura(gl, 0, folha.textura, copia.u.uFonte);
@@ -80,5 +90,5 @@ export function iniciaPalco(tela, estado) {
     estado.leve = nova < inteira;
     ajusta();
   };
-  return { gl, ajusta, mostra, muda, ritmo: (desliga) => new Ritmo(inteira, muda, desliga) };
+  return { gl, ajusta, mora, mostra, pintou: (cena) => pintada === cena, muda, ritmo: (desliga) => new Ritmo(inteira, muda, desliga) };
 }

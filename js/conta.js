@@ -78,6 +78,7 @@ export class Conta {
     this.pilhas = montaPilhas();
     this.deTras = [...this.pilhas].sort((a, b) => a.x * SEN + a.z * COS - (b.x * SEN + b.z * COS));
     this.abertas = 0; // a onda que abre as pilhas, do meio para fora
+    this.pende = 0; // o celular inclinado: as folhas de cima escorregam um pouco para o lado mais baixo
     this.vista = [-1, 1, -1, 1].map((lado) => Object.assign(new Mola(0, 60, 15.5), { lado })); // as quatro bordas do que se vê
     for (const c of [this.pessoas, this.minutos]) c.addEventListener('input', () => this.muda());
     $('[data-zap="conta"]').addEventListener('click', () => {
@@ -137,7 +138,12 @@ export class Conta {
 
   quadro(e) {
     this.#numero(e.dt);
-    if (this.quieta || !this.olho.sim || !this.w) return;
+    if (!this.olho.sim || !this.w) return;
+    if (Math.abs(e.balanco.x - this.pende) > 0.02) {
+      this.pende = e.balanco.x;
+      this.quieta = false;
+    }
+    if (this.quieta) return;
     this.quieta = !this.#anda(e.dt);
     this.#desenha();
   }
@@ -158,17 +164,20 @@ export class Conta {
   /** Quanto o desenho cresce e onde ele fica, para a vista de agora caber na tela. */
   #lugar() {
     const { w, h } = this;
-    const [cima, baixo, lado, maior] = w < 700 ? [76, 26, 20, 210] : [h * 0.24, h * 0.09, w * 0.07, 330];
+    const { offsetLeft: esq, offsetWidth: larga, offsetTop: alto, offsetHeight: alta } = this.legenda;
+    const emCima = alto < h / 2; // a frase: em duas colunas, em cima das pilhas; em uma, embaixo
+    const chao = emCima ? h : alto;
+    const [frase, livre, lado, maior] = w < 700 ? [76, 26, 20, 210] : [h * 0.24, h * 0.09, w * 0.07, 330];
+    const [cima, baixo] = emCima ? [frase, livre] : [livre, Math.max(frase, h - alto + 28)]; // no celular a frase ocupa duas linhas
     const [x0, x1, y0, y1] = this.vista.map((m) => m.lado * Math.exp(m.v));
     const e = Math.min((w - lado * 2) / (x1 - x0), (h - cima - baixo) / (y1 - y0), maior);
     const x = w / 2 - ((x0 + x1) / 2) * e;
     const y = (h + cima - baixo) / 2 - ((y0 + y1) / 2) * e;
-    // quanto de uma pilha se vê: perto da borda ela some aos poucos, para nunca aparecer cortada
-    const avista = ({ moldura: [a, b, c, d] }) => faixa(Math.min(x + a * e, w - x - b * e, y + c * e, h - y - d * e), 2, lado * 0.8);
+    // quanto de uma pilha se vê: perto da borda, ou da frase embaixo, ela some aos poucos, para nunca aparecer cortada
+    const avista = ({ moldura: [a, b, c, d] }) => faixa(Math.min(x + a * e, w - x - b * e, y + c * e, chao - y - d * e), 2, lado * 0.8);
     // de que altura as folhas de uma pilha partem: de dentro do desenho e, se a frase fica em cima dela, de baixo da frase
-    const { offsetLeft: esq, offsetWidth: larga, offsetTop: alto, offsetHeight: alta } = this.legenda;
     const voo = ({ moldura: [a, b, c] }) => {
-      const embaixo = faixa(Math.min(x + b * e - esq, esq + larga - x - a * e), 0, 60);
+      const embaixo = emCima ? faixa(Math.min(x + b * e - esq, esq + larga - x - a * e), 0, 60) : 0;
       return prende((y + c * e - 8 - embaixo * (alto + alta - 4)) / (e * EM_PE) - 0.2, 0.12, 1.3);
     };
     return { e, x, y, avista, voo };
@@ -221,7 +230,9 @@ export class Conta {
     g.clearRect(0, 0, L, A);
     const { e, x, y, avista, voo } = this.#lugar();
     const z = e * dpr;
-    const poe = ([u, v, o]) => g.setTransform(u[0] * z, u[1] * z, v[0] * z, v[1] * z, (x + o[0] * e) * dpr, (y + o[1] * e) * dpr);
+    const cheia = POR_PILHA * GROSSURA;
+    const torta = this.pende * Math.min(0.22, 15 / (e * cheia)); // no alto de uma pilha cheia ou no ar, no máximo 15 px: cabe na sobra dos lados
+    const poe = ([u, v, o], altura = 0) => g.setTransform(u[0] * z, u[1] * z, v[0] * z, v[1] * z, (x + (o[0] + torta * Math.min(altura, cheia)) * e) * dpr, (y + o[1] * e) * dpr);
     const noAr = (f) => (1 - f.chegou) ** 2;
     const surge = (f) => faixa(f.chegou, 0, 0.18);
 
@@ -243,7 +254,7 @@ export class Conta {
       const altura = (f, k) => k * GROSSURA + noAr(f) * sobe * f.alto;
       p.folhas.forEach((f, k) => {
         if (f.chegou <= 0) return;
-        poe(f.chegou < 1 ? posicao(p, f, k, noAr(f), sobe) : f.pousada);
+        poe(f.chegou < 1 ? posicao(p, f, k, noAr(f), sobe) : f.pousada, altura(f, k));
         g.globalAlpha = p.aparece * surge(f);
         g.fillStyle = f.cor > 0.93 ? '#ffc89a' : f.cor > 0.8 ? '#fbeedd' : '#fffdf9';
         g.fillRect(-LARGA / 2, -ALTA / 2, LARGA, ALTA);
