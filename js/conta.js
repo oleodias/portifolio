@@ -162,7 +162,7 @@ export class Conta {
     const emCima = alto < h / 2; // a frase: em duas colunas, em cima das pilhas; em uma, embaixo
     const chao = emCima ? h : alto;
     const [frase, livre, lado, maior] = w < 700 ? [76, 26, 20, 210] : [h * 0.24, h * 0.09, w * 0.07, 330];
-    const [cima, baixo] = emCima ? [frase, livre] : [livre, frase];
+    const [cima, baixo] = emCima ? [frase, livre] : [livre, Math.max(frase, h - alto + 28)]; // no celular a frase ocupa duas linhas
     const [x0, x1, y0, y1] = this.vista.map((m) => m.lado * Math.exp(m.v));
     const e = Math.min((w - lado * 2) / (x1 - x0), (h - cima - baixo) / (y1 - y0), maior);
     const x = w / 2 - ((x0 + x1) / 2) * e;

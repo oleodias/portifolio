@@ -11,7 +11,7 @@
  *   cenas            gesto que não passa uma cena inteira ou pula alguma, texto que nunca aparece inteiro em uma parada
  *                    ou que não se lê por cima das folhas, página que não obedece quando a pessoa muda de ideia no caminho
  *   silhueta         rosto que muda de formato quando a cabeça segue o mouse, contorno menos nítido no celular
- *   conta das horas  conta errada, pilhas de papel cortadas, que pulam, que somem ou que empurram a página
+ *   conta das horas  conta errada, pilhas de papel que não aparecem, cortadas, que pulam, que somem ou que empurram a página
  *   paisagem         imagem que não chega, cidade apagada, rio que não aparece, Cristo cortado, texto sem contraste
  *   rolagem          cena que fica para trás do texto quando a página rola, faixa de ferramentas que entorta ou acelera
  *   contato          campo que não parece campo, mensagem do WhatsApp diferente do que está na tela, cena cortada
@@ -1160,7 +1160,9 @@ async function pilhas(tela) {
       for (let y = 0; y < A; y++) if (tem(0, y) || tem(L - 1, y)) saida.add('folha cortada na borda do desenho');
       for (const [x0, x1, y0, y1] of linhas) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (tem(x, y)) saida.add('folha por cima da frase');
     };
+    const papel = (f) => f.reduce((soma, v, i) => soma + (i % 4 === 3 && v > 30), 0) / (L * A);
     let antes = foto();
+    if (papel(antes) < 0.02) saida.add('as pilhas de papel não aparecem');
     for (const [a, b] of [[15, 240], [5, 220], [8, 240], [1, 60], [3, 60], [5, 95], [5, 120], [5, 165], [8, 205], [6, 140]]) {
       const comeco = antes;
       const de = document.querySelector('#horas').textContent;
@@ -1178,6 +1180,7 @@ async function pilhas(tela) {
       }
       const tudo = muda(comeco, agora);
       const caminho = `de ${de} para ${document.querySelector('#horas').textContent} horas`;
+      if (papel(agora) < 0.02) saida.add(`as pilhas de papel somem (${caminho})`);
       const parte = (v) => `${Math.round((v / tudo) * 100)}% da mudança`;
       if (susto > tudo * 0.05) saida.add(`mexer no controle troca o desenho de uma vez (${caminho}: ${parte(susto)} na hora)`);
       if (maior > tudo * 0.35) saida.add(`a animação dá um pulo (${caminho}: ${parte(maior)} em um só quadro)`);
