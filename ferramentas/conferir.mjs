@@ -1049,7 +1049,7 @@ async function filme(tela) {
       for (let i = 1, quieta = 0; i < 600 && quieta < 40; i++) {
         passo(1 / 60);
         const fusao = document.getAnimations().find((a) => a.effect?.pseudoElement?.startsWith('::view-transition'));
-        quadros.push({ y: scrollY, riscado: document.querySelectorAll('.servico .riscado').length, frente: !!naFrente(), fusao: fusao?.effect.getComputedTiming().duration });
+        quadros.push({ y: scrollY, espera: estado.espera, riscado: document.querySelectorAll('.servico .riscado').length, frente: !!naFrente(), fusao: fusao?.effect.getComputedTiming().duration });
         quieta = scrollY === quadros[i - 1].y ? quieta + 1 : 0;
         if (link || i % 6 === 5) await desenha(); // o navegador só avisa o que entrou na tela, e só funde as cenas, quando desenha
       }
@@ -1068,11 +1068,17 @@ async function filme(tela) {
     const dura = chegou / 60;
     const media = (quadros.at(-1).y - quadros[0].y) / chegou;
     const cheia = Math.max(...andou);
-    if (dura < 1.4 || dura > 5.5) anota(`a passagem de uma cena à outra dura ${dura.toFixed(1)} s (o combinado é de 1,5 a 5,5)`, aqui);
+    if (dura < 0.7 || dura > 2.9) anota(`a passagem de uma cena à outra dura ${dura.toFixed(1)} s (o combinado é de 0,8 a 2,8)`, aqui);
+    // o clique precisa parecer atendido na hora: a página sai do lugar e os textos da cena nova não demoram
+    const logo = (quadros[12].y - quadros[0].y) / tela[1];
+    const caminho = (quadros.at(-1).y - quadros[0].y) / tela[1];
+    if (logo < Math.min(0.05, caminho * 0.15)) anota(`a página demora a reagir ao clique: em 0,2 s andou só ${(logo * 100).toFixed(1)}% da tela`, aqui);
+    const entra = quadros.findLastIndex((q) => q.espera) / 60;
+    if (entra > 2.2) anota(`os textos da cena nova só começam a entrar ${entra.toFixed(1)} s depois do clique`, aqui);
     if (cheia > media * 1.8 + 1 || andou.some((v, k) => v < 0 || (k && Math.abs(v - andou[k - 1]) > cheia * 0.2 + 1.5))) anota('a página anda aos trancos no meio da passagem', aqui);
     limpa(quadros, aqui);
     const cedo = quadros.findIndex((q) => q.riscado > quadros[0].riscado);
-    if (cedo >= 0 && cedo < chegou - 36) anota(`o risco passa ${((chegou - cedo) / 60).toFixed(1)} s antes de a cena chegar`, aqui);
+    if (cedo >= 0 && cedo < chegou - 42) anota(`o risco passa ${((chegou - cedo) / 60).toFixed(1)} s antes de a cena chegar`, aqui);
   }
   if (await temContinua()) anota('clicando em Continuar, a pessoa não chega ao rodapé', nome);
 

@@ -243,6 +243,7 @@ export class Vale {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     filtro(gl);
     this.pronto = false;
+    this.fria = false; // as imagens chegaram e ela ainda não foi desenhada com elas
     this.chegou = 0; // e entram aos poucos, de 0 a 1
     this.mx = 0;
     this.my = 0;
@@ -296,7 +297,7 @@ export class Vale {
     this.lampadas = this.#pontos(new Float32Array(LAMPADAS.flatMap(([x, y, forte, tipo]) => [x, y, tipo, forte])));
     this.estradas = mapa.estradas.map((e) => Array.from({ length: e.length / 3 }, (_, i) => [e[i * 3] / 1e4 + TERRA.x0, e[i * 3 + 1] / 1e4, e[i * 3 + 2]]));
     this.carros = this.#pontos(new Float32Array(CARROS * 4), gl.DYNAMIC_DRAW);
-    this.pronto = true;
+    this.pronto = this.fria = true;
   }
 
   #pontos(dados, uso = this.gl.STATIC_DRAW) {
@@ -387,6 +388,7 @@ export class Vale {
     }
     if (e.semDesenho) return;
 
+    this.fria = false;
     this.desenhada = this.chegou > 0.99;
     this.#prepara(e, acima);
     const comum = ({ p, u }) => {

@@ -136,7 +136,7 @@ async function comeca() {
     estado.dt = Math.min(dt, 0.05); // o que é empurrado aos poucos (molas, mouse) anda em passos curtos, para não dar salto
     gesto.quadro(dt, capa.inicio !== null && estado.tempo - capa.inicio > 2.9);
     const esperava = estado.espera;
-    estado.espera = gesto.falta > 0.5;
+    estado.espera = gesto.falta > 0.6;
     if (esperava && !estado.espera) for (const mostra of aVista) mostra(gesto.resto); // a câmera está chegando: a cena se apresenta
     // rolando com a mão, a página anda antes de o quadro novo aparecer: parada, um toque na rodinha; em movimento, bem mais
     if (scrollY !== estado.rolagem) [rolou, parada] = [estado.tempo, false];
@@ -151,6 +151,9 @@ async function comeca() {
     balanco.quadro(estado);
     if (capa.inicio === null) {
       capa.comeca(estado.tempo, demorou || scrollY > 40);
+      // a placa de vídeo só termina de se preparar no primeiro desenho: feito agora, atrás da capa, ele não trava o primeiro clique
+      mostra(papeis, true);
+      papeis.p = null;
       raiz.classList.remove('espera');
     }
     if (scrollY >= papeis.topo) capa.esconde();
@@ -163,7 +166,7 @@ async function comeca() {
     } else if (papeis.visivel(scrollY)) mostra(papeis, true);
     else if (scrollY < papeis.topo) mostra(capa);
     else if (!pintou(papeis)) mostra(papeis, true);
-    if (vale.visivel(scrollY)) vale.quadro(estado);
+    if (vale.visivel(scrollY) || (vale.fria && parada && !gesto.indo && !estado.semPalco)) vale.quadro(estado); // o primeiro desenho dela também vem antes
     for (const parte of partes) parte.quadro(estado);
     linhaLuz.classList.toggle('pega', papeis.fim - scrollY <= estado.h / 2 + 1); // a borda da parte seguinte assume a linha
     topo.quadro(scrollY, scrollY > capa.topo + capa.altura * 0.5);

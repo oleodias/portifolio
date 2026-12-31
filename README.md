@@ -19,7 +19,7 @@
 
 Uma página só, que atravessa uma noite de trabalho. Começa às 18:30, no fim do expediente, passa pela papelada, amanhece com a tarefa riscada e termina às 8 horas, no novo expediente. O relógio no topo anda junto com a rolagem.
 
-**Um clique, uma cena.** Os botões **Voltar** e **Continuar** passam as páginas como um filme: a câmera anda com calma até a cena seguinte, a animação passa no caminho e os textos entram quando ela chega. Um giro da rodinha e as teclas Page Up e Page Down fazem o mesmo.
+**Um clique, uma cena.** Os botões **Voltar** e **Continuar** passam as páginas como um filme: a página sai do lugar na hora do clique, a animação passa no caminho e os textos entram quando a câmera está chegando. Um giro da rodinha e as teclas Page Up e Page Down fazem o mesmo.
 
 **O celular na mão mexe nas cenas.** Quando a pessoa inclina o aparelho, as folhas escorregam, a luz corre e a silhueta olha para o lado que ficou mais baixo. A paisagem, os slides, as pilhas e as letras grandes vão junto. Mexer depressa faz vento nas folhas.
 

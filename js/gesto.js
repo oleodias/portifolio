@@ -1,22 +1,22 @@
 // As páginas passam como um filme. Os botões "Voltar" e "Continuar", um giro da rodinha ou as teclas de página levam de uma parada à outra
-// (js/paradas.js): a câmera anda com calma e a cena seguinte se apresenta quando ela chega.
+// (js/paradas.js): a câmera sai logo, freia com calma e a cena seguinte se apresenta quando ela está chegando.
 // Um link da própria página, como "Contato" no menu, é uma fusão: uma cena some enquanto a outra aparece, sem passar pelas do meio.
 // No toque a página rola com o dedo, como sempre. Aqui só termina a passagem que ficou pela metade.
 import { bordaDe, paradas, topoDe } from './paradas.js';
 import { $, $$, amortece, prende } from './util.js';
 
 // Em segundos. Para as páginas passarem mais devagar, aumente os dois primeiros
-const FILME = 2.6; // por tela de altura, quando a cena presa na tela conta a história
-const TROCA = [1.4, 1]; // de uma cena a outra: para sair e chegar, e mais este tanto por tela de altura
-const LIMITES = [1.6, 5.2]; // a passagem mais curta e a mais longa
+const FILME = 1.3; // por tela de altura, quando a cena presa na tela conta a história
+const TROCA = [0.7, 0.45]; // de uma cena a outra: para sair e chegar, e mais este tanto por tela de altura
+const LIMITES = [0.8, 2.7]; // a passagem mais curta e a mais longa
 const PAUSA = 220; // ms sem girar: o gesto acabou
 const DESCANSO = 300; // ms em que a cena que acabou de chegar não vai embora, mesmo com a pessoa ainda girando
 const PRESSA = 2.4; // quem insiste no meio do caminho vai mais depressa
 const INSISTE = 900; // ms girando a rodinha sem parar
 const OUTRAS = ['Tab', 'Home', 'End', 'ArrowUp', 'ArrowDown']; // teclas que o navegador já sabe atender
 
-/** O passo da câmera: sai devagar, anda sempre igual e chega devagar. */
-const [SAI, CHEGA] = [0.25, 0.35];
+/** O passo da câmera: sai logo, para o clique parecer atendido na hora, e chega devagar. */
+const [SAI, CHEGA] = [0.1, 0.5];
 const camera = (t) => {
   const anda = t < SAI ? t ** 2 / (2 * SAI) : t < 1 - CHEGA ? t - SAI / 2 : 1 - (SAI + CHEGA) / 2 - (1 - t) ** 2 / (2 * CHEGA);
   return anda / (1 - (SAI + CHEGA) / 2);
@@ -88,7 +88,7 @@ export class Gesto {
     const falta = ate - y;
     const telas = Math.abs(falta) / innerHeight;
     const filme = lista[sentido > 0 ? i : i + 1]?.filme; // o filme precisa de tempo para ser visto; no resto, basta chegar com calma
-    const dura = prende(filme ? telas * FILME : TROCA[0] + telas * TROCA[1], ...LIMITES) * (sentido > 0 ? 1 : 0.75);
+    const dura = prende(filme ? telas * FILME : TROCA[0] + telas * TROCA[1], ...LIMITES) * (sentido > 0 ? 1 : 0.85);
     const saida = this.viagem ? this.viagem.v * 0.3 * dura : 0; // quem vinha no outro sentido freia antes de voltar
     this.viagem = { sentido, de: y, ate, dura, saida, t: 0, y, v: 0, ritmo: 1, pressa: 1 };
     this.posto = y;

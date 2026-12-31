@@ -52,7 +52,7 @@ function emLetras(elemento) {
 /** Marca o que entra em cena com a rolagem. */
 export function marcaEntradas() {
   for (const t of $$('.servico h2, .conta h2, .divine h3, .sobre h2, .contato h2 label')) emLetras(t);
-  const grupo = (escolha, passo = 0.09, base = 0.12) =>
+  const grupo = (escolha, passo = 0.06, base = 0.03) =>
     $$(escolha).forEach((pai) =>
       [...pai.children].forEach((e, i) => {
         if (e.matches('h2, h3, .so-leitor') || e.dataset.entra) return;
@@ -63,7 +63,7 @@ export function marcaEntradas() {
   grupo('.servico-texto');
   grupo('.conta-dentro');
   grupo('.sobre-texto');
-  grupo('.lista a, .linha-projeto', 0.12, 0);
+  grupo('.lista a, .linha-projeto', 0.08, 0);
 }
 
 /*

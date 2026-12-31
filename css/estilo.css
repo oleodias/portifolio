@@ -397,11 +397,11 @@ input[type='range']:active::-webkit-slider-thumb { transform: scaleY(1.2); }
 
 /* Entradas: só começam escondidas pouco antes de aparecer na tela */
 .palavra { display: inline-block; white-space: nowrap; clip-path: inset(-.24em -.2em -.24em); }
-.anima [data-entra='letras'] .letra { transition: transform 1s var(--solta); transition-delay: calc(var(--i) * 26ms); }
+.anima [data-entra='letras'] .letra { transition: transform .8s var(--solta); transition-delay: calc(var(--i) * 16ms); }
 .anima [data-entra='letras'].pronta { opacity: 1; transform: none; }
 .anima [data-entra='letras'].pronta .letra { transform: translateY(1.3em) rotate(7deg); transition: none; }
 .anima [data-entra=''].pronta { opacity: 0; transform: translateY(46px); }
-.anima [data-entra=''] { transition: opacity .7s, transform 1s var(--solta); transition-delay: var(--atraso, 0s); }
+.anima [data-entra=''] { transition: opacity .45s, transform .8s var(--solta); transition-delay: var(--atraso, 0s); }
 
 /* Celular e janelas estreitas */
 @media (max-width: 1080px) {
