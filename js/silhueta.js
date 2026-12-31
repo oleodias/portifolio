@@ -154,6 +154,19 @@ export function montaMalha(partes) {
   return { n, base, peso, fio, indices: new Uint32Array(indices), grupos, pontos: new Float32Array(n * 2) };
 }
 
+/** O contorno passa por este pedaço do desenho? Se não passa, e ele está dentro da cabeça, é tudo preto. Fio solto, meio transparente, não conta. */
+export function temContorno({ base, indices, grupos }, x0, y0, x1, y1) {
+  return grupos.some((g) => {
+    if (g.opacidade < 1) return false;
+    for (let i = g.inicio; i < g.inicio + g.conta; i++) {
+      const x = base[indices[i] * 2];
+      const y = base[indices[i] * 2 + 1];
+      if (x > x0 && x < x1 && y > y0 && y < y1) return true;
+    }
+    return false;
+  });
+}
+
 /**
  * Move a malha. pose: { avanca (o pescoço leva a cabeça: negativo para trás, positivo para a frente),
  * inclina (positivo olha para baixo), tronco, respira (-1 a 1), ventoX, ventoY, tempo }.

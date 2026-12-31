@@ -8,7 +8,7 @@ const PASSO_Z = 0.86;
 const COLUNAS = 21;
 const JANELA = 0.8; // quanto o olho anda quando o celular pende: maior, mais fundo parece
 /** Quando cada texto entra e sai, no andar da cena (0 a 1): começa a entrar, está inteiro, começa a sair, saiu. O último fica. */
-export const JANELAS = [[0.045, 0.1, 0.27, 0.33], [0.545, 0.61, 0.76, 0.82], [0.9, 0.96, 1, 2]];
+export const JANELAS = [[0, 0.055, 0.27, 0.33], [0.545, 0.61, 0.76, 0.82], [0.9, 0.96, 1, 2]];
 
 const V = `
 layout(location=0) in vec2 aCanto;
@@ -209,6 +209,7 @@ export class Papeis {
     this.topo = this.secao.offsetTop;
     this.altura = this.secao.offsetHeight - this.h;
     this.fim = this.topo + this.secao.offsetHeight;
+    this.nasce = this.topo; // onde as folhas acendem: js/principal.js adianta para quando a cabeça da capa tapa a tela
     // onde fica o primeiro texto, em partes da tela: meio e metade do tamanho (na placa de vídeo, a altura conta de baixo para cima)
     const [passo] = this.passos;
     const cima = passo.getBoundingClientRect().top;
@@ -227,7 +228,7 @@ export class Papeis {
 
   /** Enquanto true, há algo desta cena na tela. */
   visivel(rolagem) {
-    return rolagem > this.topo - this.h * 0.02 && rolagem < this.fim;
+    return rolagem > this.nasce && rolagem < this.fim;
   }
 
   /** O texto que a pessoa está lendo: o título da vez ou, se ela já passou, a parte seguinte. Na capa, nenhum. */
@@ -248,7 +249,7 @@ export class Papeis {
     const { gl, w } = this;
     const h = e.h;
     const alvo = prende((e.rolagem - this.topo) / this.altura);
-    this.p = this.p === null ? alvo : amortece(this.p, alvo, 9, e.dt);
+    this.p = this.p === null || e.indo ? alvo : amortece(this.p, alvo, 9, e.dt);
     const p = this.p;
     const usa = e.mouse.ativo;
     this.mx = amortece(this.mx, usa ? (e.mouse.x / w) * 2 - 1 : 0.5 * Math.sin(e.tempo * 0.4), 5, e.dt);
@@ -299,8 +300,8 @@ export class Papeis {
     gl.uniform1f(u.uForcaFundo, mistura(0.42, 1.15, suave(ordem)) * (1 - linha * 0.6));
     gl.uniform1f(u.uPulso, (e.tempo * 7.5) % 13);
     gl.uniform1f(u.uForcaPulso, suave(faixa(ordem, 0.75, 1)) * (1 - linha));
-    gl.uniform1f(u.uClaro, suave(faixa(p, 0.0, 0.07)) * (1 - faixa(linha, 0.82, 1)));
-    gl.uniform1f(u.uTexto, faixa(p, 0.04, 0.09) * (1 - faixa(p, 0.28, 0.38)));
+    gl.uniform1f(u.uClaro, suave(faixa(e.rolagem, this.nasce, this.nasce + h * 0.16)) * (1 - faixa(linha, 0.82, 1)));
+    gl.uniform1f(u.uTexto, faixa(p, 0, 0.05) * (1 - faixa(p, 0.28, 0.38)));
     gl.uniform2f(u.uTela, largura, altura);
     gl.uniform2f(u.uMeioTexto, ...this.meio);
     gl.uniform2f(u.uMeiaTexto, ...this.meia);

@@ -30,7 +30,8 @@ const estado = {
   leve: false,
   rolagem: 0,
   folga: 120, // quanto as cenas desenham além da janela, em px
-  espera: false, // a página anda sozinha e ainda está longe: a cena seguinte espera para se apresentar
+  indo: false, // a página anda sozinha: o caminho já é macio, e as cenas seguem sem atraso
+  espera: false, // e ainda está longe: a cena seguinte espera para se apresentar
   h: innerHeight,
   mouse: { x: 0, y: 0, ativo: false, fino: false, quando: -99 },
   balanco: null, // para onde o celular pende na mão
@@ -129,14 +130,16 @@ async function comeca() {
   let antes = performance.now();
   let rolou = -9;
   let parada = true;
+  let aqueceu = false;
   const quadro = (agora) => {
     const dt = prende((agora - antes) / 1000, 0.001, 0.25);
     antes = agora;
     estado.tempo += dt; // o relógio da cena é o de verdade: aparelho lento vê menos quadros, mas não espera mais pelo título
     estado.dt = Math.min(dt, 0.05); // o que é empurrado aos poucos (molas, mouse) anda em passos curtos, para não dar salto
     gesto.quadro(dt, capa.inicio !== null && estado.tempo - capa.inicio > 2.9);
+    estado.indo = gesto.indo;
     const esperava = estado.espera;
-    estado.espera = gesto.falta > 0.6;
+    estado.espera = gesto.longe;
     if (esperava && !estado.espera) for (const mostra of aVista) mostra(gesto.resto); // a câmera está chegando: a cena se apresenta
     // rolando com a mão, a página anda antes de o quadro novo aparecer: parada, um toque na rodinha; em movimento, bem mais
     if (scrollY !== estado.rolagem) [rolou, parada] = [estado.tempo, false];
@@ -149,14 +152,17 @@ async function comeca() {
     if (estado.semPalco) estado.semDesenho = true;
     if (estado.mouse.ativo && estado.tempo - estado.mouse.quando > (estado.mouse.fino ? 9 : 2.6)) estado.mouse.ativo = false;
     balanco.quadro(estado);
-    if (capa.inicio === null) {
-      capa.comeca(estado.tempo, demorou || scrollY > 40);
-      // a placa de vídeo só termina de se preparar no primeiro desenho: feito agora, atrás da capa, ele não trava o primeiro clique
+    papeis.nasce = capa.tapa(estado.h);
+    if (!aqueceu) {
+      // a placa de vídeo só termina de se preparar no primeiro desenho. Feito agora, antes de a capa aparecer, ele não trava o primeiro clique
+      aqueceu = true;
       mostra(papeis, true);
       papeis.p = null;
+    } else if (capa.inicio === null) {
+      capa.comeca(estado.tempo, demorou || scrollY > 40);
       raiz.classList.remove('espera');
     }
-    if (scrollY >= papeis.topo) capa.esconde();
+    if (scrollY >= papeis.nasce) capa.esconde();
     // a tela do começo da página serve também ao contato, no fim. Ela muda de lugar no caminho, onde ninguém a vê,
     // e já deixa a cena seguinte desenhada: a página rola um instante antes de o desenho ser refeito
     const embaixo = contato.perto();

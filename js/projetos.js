@@ -49,7 +49,7 @@ const ESTREITO = [
 ];
 const CLIQUE = 0.27;
 /** Os dois momentos da cena em que tudo está no lugar (0 a 1): antes de a mão aparecer e com os slides prontos. */
-export const MOMENTOS = [[0, 0.03], [CLIQUE + 0.47, 1]];
+export const MOMENTOS = [[0, 0.03], [CLIQUE + 0.46, 1]];
 
 export class Divine {
   constructor() {
@@ -96,7 +96,7 @@ export class Divine {
     const dist = this.topo - e.rolagem;
     if (dist > this.h * 1.1 || dist < -this.altura - this.h * 1.1) return;
     const bruto = -dist / this.altura;
-    this.p = this.p === null ? bruto : amortece(this.p, bruto, 10, e.dt);
+    this.p = this.p === null || e.indo ? bruto : amortece(this.p, bruto, 10, e.dt);
     const p = this.p;
     // cada camada foge do mouse ou vai para o lado em que o celular pende: a da frente, mais
     const usa = e.mouse.ativo && e.mouse.fino;

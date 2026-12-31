@@ -59,6 +59,7 @@ main, .rodape { position: relative; z-index: 1; }
 .passa[hidden] { display: none; }
 .passa .botao { gap: 12px; padding: 8px 20px 8px 24px; border: 0; background: var(--laranja); font: 500 18px/1.5 var(--texto); cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(20px); transition: opacity .35s, transform .5s var(--solta), visibility 0s .35s; }
 .passa:not(.licenca) .mostra { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; pointer-events: auto; }
+.passa:not(.licenca) .mostra:active { transform: scale(.95); transition-duration: .06s; } /* afunda antes de soltar: o clique já teve resposta */
 .passa .botao::before { background: #ffa057; } /* aparece na folha clara e nas partes escuras */
 .passa .anterior { padding: 8px 24px 8px 20px; background: #17100c; color: var(--creme); box-shadow: inset 0 0 0 1px #6b4a38; }
 .passa .anterior::before { background: #4a2413; }

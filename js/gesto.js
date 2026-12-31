@@ -13,6 +13,9 @@ const PAUSA = 220; // ms sem girar: o gesto acabou
 const DESCANSO = 300; // ms em que a cena que acabou de chegar não vai embora, mesmo com a pessoa ainda girando
 const PRESSA = 2.4; // quem insiste no meio do caminho vai mais depressa
 const INSISTE = 900; // ms girando a rodinha sem parar
+const QUASE = 4; // px: a esta distância, a cena já chegou
+const CHEGANDO = 0.6; // s: faltando isto, a cena seguinte já se apresenta
+const DUPLO = 500; // ms: o segundo clique de um clique duplo, que muita gente dá por costume, não conta
 const OUTRAS = ['Tab', 'Home', 'End', 'ArrowUp', 'ArrowDown']; // teclas que o navegador já sabe atender
 
 /** O passo da câmera: sai logo, para o clique parecer atendido na hora, e chega devagar. */
@@ -21,6 +24,9 @@ const camera = (t) => {
   const anda = t < SAI ? t ** 2 / (2 * SAI) : t < 1 - CHEGA ? t - SAI / 2 : 1 - (SAI + CHEGA) / 2 - (1 - t) ** 2 / (2 * CHEGA);
   return anda / (1 - (SAI + CHEGA) / 2);
 };
+
+/** Nesta altura da página, a cena está inteira? */
+const inteira = (parada, y) => y > parada.de - QUASE && y < parada.ate + QUASE;
 
 export class Gesto {
   /** calma: a página sem movimento. Só tem os botões, que pulam de uma parada à outra. */
@@ -34,9 +40,14 @@ export class Gesto {
     this.volta = $('.anterior', this.botoes);
     this.continua = $('.continua', this.botoes);
     this.seta = $('svg', this.continua);
-    // o segundo clique de um clique duplo não conta
-    this.continua.addEventListener('click', (e) => e.detail < 2 && this.pede(1));
-    this.volta.addEventListener('click', (e) => e.detail < 2 && this.pede(-1));
+    let clicou = -1e9;
+    for (const [botao, sentido] of [[this.continua, 1], [this.volta, -1]]) {
+      botao.addEventListener('click', (e) => {
+        if (e.detail > 1 && e.timeStamp - clicou < DUPLO) return;
+        clicou = e.timeStamp;
+        this.pede(sentido);
+      });
+    }
     this.outros = $$('.conta .botao, .contato .botao');
     this.viagem = null;
     this.giro = { quando: -1e9, sentido: 0 };
@@ -62,35 +73,45 @@ export class Gesto {
     return paradas(this.calma ? 0 : this.topo.offsetHeight, alto ? { left, top, bottom: top + alto } : null);
   }
 
-  /** Alguém pediu a cena seguinte (1) ou a anterior (-1). Quem já está indo para lá só se apressa. */
-  pede(sentido) {
-    if (this.viagem?.sentido !== sentido || this.#parou) return this.vai(sentido);
-    this.viagem.pressa = PRESSA;
+  /**
+   * Alguém pediu a cena seguinte (1) ou a anterior (-1). Quem já está indo para lá se apressa. Se ela já está chegando, o pedido é para
+   * a próxima, e a página emenda uma passagem na outra: nenhum clique se perde. segura: a tecla está apertada, e não é um pedido novo.
+   */
+  pede(sentido, segura = false) {
+    const { viagem } = this;
+    if (viagem?.sentido !== sentido || this.#parou) return this.vai(sentido);
+    if (!this.longe && !segura) viagem.emenda = true;
+    viagem.pressa = PRESSA;
     return true;
   }
 
-  /** Sai para a parada seguinte ou para a anterior. Devolve false quando não há mais nenhuma. */
-  vai(sentido) {
+  /**
+   * Sai para a parada seguinte ou para a anterior. Devolve false quando não há mais nenhuma.
+   * A que está a menos de "perto" não conta: por tão pouco, o clique pareceria falhar. Conta para quem está no meio do caminho.
+   */
+  vai(sentido, perto = this.viagem ? QUASE : innerHeight * 0.08) {
     const lista = this.paradas();
     const y = scrollY;
-    // a que já está quase no lugar não conta, a não ser para quem desistiu no meio do caminho e quer voltar para ela
-    const perto = this.viagem ? 4 : innerHeight * 0.08;
-    let i = lista.findIndex((p) => Math.abs(p.y - y) < 4);
-    if (i >= 0) i += sentido;
-    else if (sentido > 0) i = lista.findIndex((p) => p.y > y + perto);
-    else for (i = lista.length - 1; i > 0 && lista[i].y >= y - perto; ) i--;
-    if (!lista[i]) return false;
-    const ate = lista[i].y;
+    let i = lista.findIndex((p) => inteira(p, y));
+    const aqui = lista[i];
+    if (aqui) i += sentido;
+    else if (sentido > 0) i = lista.findIndex((p) => p.de > y + perto);
+    else for (i = lista.length - 1; i > 0 && lista[i].ate >= y - perto; ) i--;
+    const alvo = lista[i];
+    if (!alvo) return false;
     if (this.calma || this.#parou) {
-      scrollTo({ top: ate, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      scrollTo({ top: alvo.y, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       return true;
     }
-    const falta = ate - y;
-    const telas = Math.abs(falta) / innerHeight;
+    // Enquanto o texto de uma cena presa está inteiro, a página anda e nada muda à vista. A viagem pula esse trecho: sai de onde a cena
+    // começa a mudar e acaba onde a seguinte fica pronta. Assim o clique tem resposta na hora, e ninguém espera por uma imagem parada
+    const de = aqui ? (sentido > 0 ? aqui.ate : aqui.de) : y;
+    const ate = sentido > 0 ? Math.max(alvo.de, de) : Math.min(alvo.ate, de);
+    const telas = Math.abs(ate - de) / innerHeight;
     const filme = lista[sentido > 0 ? i : i + 1]?.filme; // o filme precisa de tempo para ser visto; no resto, basta chegar com calma
     const dura = prende(filme ? telas * FILME : TROCA[0] + telas * TROCA[1], ...LIMITES) * (sentido > 0 ? 1 : 0.85);
     const saida = this.viagem ? this.viagem.v * 0.3 * dura : 0; // quem vinha no outro sentido freia antes de voltar
-    this.viagem = { sentido, de: y, ate, dura, saida, t: 0, y, v: 0, ritmo: 1, pressa: 1 };
+    this.viagem = { sentido, de, ate, fim: alvo.y, dura, saida, t: 0, y: de, v: 0, ritmo: 1, pressa: 1 };
     this.posto = y;
     this.rumo = sentido;
     return true;
@@ -104,8 +125,7 @@ export class Gesto {
       this.tocou = this.viagem.depois; // a página ainda corria depois do dedo: tenta de novo quando ela parar
       this.viagem = null; // ou foi a pessoa que a pôs em outro lugar
     }
-    dt = Math.min(dt, 0.1);
-    if (this.viagem) this.#viaja(dt, agora);
+    if (this.viagem) this.#viaja(dt, agora); // no relógio de verdade: aparelho lento vê menos quadros, mas chega na mesma hora
     else this.#termina(agora);
     this.#mostra(pronto);
   }
@@ -115,13 +135,14 @@ export class Gesto {
     v.ritmo = amortece(v.ritmo, v.pressa, 6, dt);
     v.t = Math.min(1, v.t + (dt * v.ritmo) / v.dura);
     const { t } = v;
-    const y = v.de + (v.ate - v.de) * camera(t) + v.saida * t * (1 - t) ** 2;
+    const y = t < 1 ? v.de + (v.ate - v.de) * camera(t) + v.saida * t * (1 - t) ** 2 : v.fim;
     v.v = (y - v.y) / dt;
     v.y = y;
     scrollTo({ top: y, behavior: 'instant' });
     this.posto = this.ultimo = scrollY; // o navegador arredonda
     if (t < 1) return;
     this.viagem = null;
+    if (v.emenda && this.vai(v.sentido)) return;
     this.livre = agora + DESCANSO;
     this.#acena();
   }
@@ -163,7 +184,12 @@ export class Gesto {
     return v ? ((1 - v.t) * v.dura) / v.ritmo : 0;
   }
 
-  /** E em px. */
+  /** Falta bastante? A cena seguinte só se apresenta quando a câmera está chegando. */
+  get longe() {
+    return this.falta > CHEGANDO;
+  }
+
+  /** Quanto falta, em px. */
   get resto() {
     return this.viagem ? this.viagem.ate - scrollY : 0;
   }
@@ -172,7 +198,7 @@ export class Gesto {
   refaz() {
     const sentido = this.viagem?.sentido;
     this.viagem = null;
-    if (sentido) this.vai(sentido);
+    if (sentido) this.vai(sentido, QUASE);
   }
 
   /* ---------- rodinha, teclado e toque ---------- */
@@ -223,7 +249,7 @@ export class Gesto {
     // nos campos e nos botões a tecla já tem outra função
     if (e.target.closest?.(e.key === ' ' ? 'button, input, textarea, select' : 'input, textarea, select')) return;
     const cedo = e.repeat && !this.viagem && performance.now() < this.livre;
-    if (cedo || this.pede(sentido)) e.preventDefault();
+    if (cedo || this.pede(sentido, e.repeat)) e.preventDefault();
   }
 
   /** Encostar o dedo não interrompe o filme. Arrastar, sim: quem manda é o dedo. */
@@ -245,8 +271,9 @@ export class Gesto {
       this.quieta = 0;
     } else if (this.tocou && !this.dedo && ++this.quieta > 4 && agora - this.mexeu > 130) {
       this.tocou = false;
-      const metade = this.rumo && this.paradas().some((p, i, l) => p.filme && y > l[i - 1].ate && y < p.de);
-      if (metade && this.vai(this.rumo)) this.viagem.depois = true;
+      const lista = this.paradas();
+      const metade = this.rumo && !lista.some((p) => inteira(p, y)) && lista.some((p, i) => p.filme && y > lista[i - 1].ate && y < p.de);
+      if (metade && this.vai(this.rumo, QUASE)) this.viagem.depois = true;
     }
   }
 

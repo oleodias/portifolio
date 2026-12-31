@@ -1,14 +1,15 @@
 // Onde a página para: os pontos em que uma cena cabe inteira na tela. Quem leva a página de um ao outro é o js/gesto.js.
 import { JANELAS } from './papeis.js';
 import { MOMENTOS } from './projetos.js';
-import { $, $$, prende, umaColuna } from './util.js';
+import { $, $$, mistura, prende, umaColuna } from './util.js';
 
 const FOLGA = 12; // entre o que se lê e os botões "Voltar" e "Continuar", em px
+const POUSO = 0.6; // na cena presa, a página para mais perto da saída do que da chegada: quem segue com o dedo rola menos sem ver nada mudar
 const APERTO = 8; // por tão pouco não se cria outra parada: o que não coube fica mais justo na tela, em px
 const FIGURA = 'img, canvas, .vale, .janela, .divine-palco > *'; // pode passar por baixo dos botões
 const INTEIRO = `p, h2, h3, ${FIGURA}`; // não se divide
 
-/** Cenas presas na tela: entre que pontos da rolagem delas (0 a 1) o que se lê está inteiro. */
+/** Cenas presas na tela: entre que pontos da rolagem delas (0 a 1) o que se lê está inteiro. Ali nada pode mudar: a viagem pula esse trecho. */
 const PRESAS = { '.papelada': JANELAS.map(([, de, ate]) => [de, ate]), '.divine': MOMENTOS };
 
 const filhos = (e) => [...e.children];
@@ -91,7 +92,7 @@ export function paradas(cima, botao) {
     if (alto < 40) return corre(vaoDe($(nome)), elementos);
     if (nome !== '.papelada') todas.push(...elementos.flatMap((e) => pecas(e, comBotao))); // na papelada, um texto fica em cima do outro
     const de = topoDe($(nome));
-    PRESAS[nome].forEach(([a, b], i) => partes.push({ y: de + (alto * (a + b)) / 2, de: de + alto * a, ate: de + alto * b, filme: i > 0 || nome === '.papelada' }));
+    PRESAS[nome].forEach(([a, b], i) => partes.push({ y: de + alto * mistura(a, b, POUSO), de: de + alto * a, ate: de + alto * b, filme: i > 0 || nome === '.papelada' }));
   };
 
   // a página, de cima para baixo

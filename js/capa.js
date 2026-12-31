@@ -2,6 +2,7 @@
 // Ao rolar, "Trabalho manual" cai e a câmera entra no preto da cabeça.
 import { CEUS } from './ceu.js';
 import { Olhar } from './olhar.js';
+import { temContorno } from './silhueta.js';
 import { separa } from './texto.js';
 import { $, $$, amortece, entra, faixa, mistura, prende, sai, saiForte, sorteio, suave, umaColuna, vaiVem } from './util.js';
 
@@ -9,6 +10,7 @@ const SOL = [1, 0.6, 0.2];
 const RISCO_COMECA = 1.95;
 const RISCO_DURA = 0.62;
 const FIM_DA_ENTRADA = 3.3;
+const BEIRA = 8; // px de folga em volta da janela: ele respira, e o contorno tem um fio de luz
 
 export class Capa {
   constructor(ceu) {
@@ -39,6 +41,7 @@ export class Capa {
     this.celular = umaColuna();
     this.altura = this.secao.offsetHeight - this.h;
     this.topo = this.secao.offsetTop;
+    this.tapada = null;
     this.textos.style.transform = this.frase.style.transform = 'none';
     for (const l of this.letras) l.el.style.transform = 'none';
     const base = this.fixa.getBoundingClientRect();
@@ -99,6 +102,37 @@ export class Capa {
     ceu.usaTexto(tela, { x: lx, y: ly, w: lw, h: lh });
   }
 
+  /** A câmera entra na cabeça: quanto ela amplia e para onde leva o ponto "foco". p: quanto da capa já passou (0 a 1). */
+  #camera(p) {
+    const { w, h, lugar } = this;
+    const foco = [lugar.x + 482 * lugar.escala, lugar.y + 372 * lugar.escala];
+    const chega = suave(faixa(p, 0.08, 0.8));
+    return { z: Math.exp(Math.log(13) * entra(faixa(p, 0.06, 0.92))), foco, centro: [mistura(foco[0], w / 2, chega), mistura(foco[1], h / 2, chega)] };
+  }
+
+  /**
+   * Em que altura da rolagem a cabeça já tapa a janela inteira. Dali em diante a capa é toda preta, e a cena seguinte pode começar.
+   * No celular a janela cresce quando a barra do navegador some: a conta é refeita quando a altura muda.
+   */
+  tapa(alto) {
+    if (this.tapada?.alto === alto) return this.tapada.y;
+    const { w, lugar } = this;
+    const cobre = (p) => {
+      const { z, foco, centro } = this.#camera(p);
+      const x = (v) => ((v - centro[0]) / z + foco[0] - lugar.x) / lugar.escala; // da janela para o quadro do desenho
+      const y = (v) => ((v - centro[1]) / z + foco[1] - lugar.y) / lugar.escala;
+      return !temContorno(this.ceu.malha, x(-BEIRA), y(-BEIRA), x(w + BEIRA), y(Math.max(this.h, alto) + BEIRA));
+    };
+    let [antes, depois] = [0.5, 1]; // na metade da capa ele já parou de se mexer
+    for (let i = 0; i < 9; i++) {
+      const meio = (antes + depois) / 2;
+      if (cobre(meio)) depois = meio;
+      else antes = meio;
+    }
+    this.tapada = { alto, y: this.topo + this.altura * depois };
+    return this.tapada.y;
+  }
+
   /** Quem pula direto para outra parte não leva o texto da capa junto. */
   esconde() {
     if (this.textos.style.visibility !== 'hidden') this.textos.style.visibility = 'hidden';
@@ -143,10 +177,7 @@ export class Capa {
     const forca = this.brilho = amortece(this.brilho ?? 0, usaMouse ? 0.92 : 0.15 + 0.15 * folga + 0.5 * prende(Math.hypot(balanco.x, balanco.y)), 2.4, e.dt);
 
     // ---- câmera entra na cabeça
-    const z = Math.exp(Math.log(13) * entra(faixa(p, 0.06, 0.92)));
-    const foco = [lugar.x + 482 * lugar.escala, lugar.y + 372 * lugar.escala];
-    const chega = suave(faixa(p, 0.08, 0.8));
-    const centro = [mistura(foco[0], w / 2, chega), mistura(foco[1], h / 2, chega)];
+    const { z, foco, centro } = this.#camera(p);
 
     this.ceu.desenha(
       {
